@@ -54,6 +54,9 @@ try:
         y.mouse.wheel(0,-3000);y.wait_for_timeout(500);t=y.locator('ytd-video-renderer a#video-title').first;t.click();y.wait_for_timeout(7000);g=y.evaluate(G);print(g);ok('เปิดคลิปในหน้าต่างเดิม แถบยังอยู่ ตัวเล่นไม่โดนทับ',g['u']=='/watch' and g['cls'] and g['player'][1]<=g['dock'][0]+1 and g['side'][1]<=g['dock'][0]+1 and frame(5) is not None);shot(y,'watch')
         f=frame(5);f.click('#dtop .btn:last-child');y.wait_for_timeout(1500);g=y.evaluate(G);print(g);ok('ซ่อนคิวแล้ว YouTube เต็มจอ',not g['cls'] and g['app'][1]>1400)
         y.click('#kqtab');y.wait_for_timeout(800);ok('แสดงคิวกลับ',y.evaluate(G)['cls'])
+        # กดลงชื่อเข้าใช้ ไปหน้า Google ในหน้าต่างเดิม แล้วกลับมา แถบต้องยังอยู่ (ไม่ล็อกอินจริง)
+        y.goto('https://www.youtube.com/',wait_until='domcontentloaded');y.wait_for_timeout(4000);n=len(c.pages);y.locator('ytd-masthead a[href*="accounts.google.com"]').first.click();y.wait_for_timeout(6000);w=re.sub(r'[?#].*','',y.url);print(w,y.title());ok('ลงชื่อเข้าใช้เปิดในหน้าต่างเดิม','accounts.google.com' in w and len(c.pages)==n)
+        y.goto('https://www.youtube.com/',wait_until='domcontentloaded');ok('กลับจากหน้าลงชื่อเข้าใช้แล้วแถบยังอยู่',bool(frame()) and y.evaluate(G)['cls'])
         z=c.new_page();z.goto('https://www.youtube.com/results?search_query=x',wait_until='domcontentloaded');z.wait_for_timeout(2500);ok('แท็บ YouTube ปกติไม่เปลี่ยน',z.locator('#kqdock').count()==0)
     else:
         c.route(re.compile(r'https://www\.youtube\.com/.*'),lambda r:r.fulfill(body=PAGE,content_type='text/html; charset=utf-8'))
