@@ -23,7 +23,7 @@ try:
     for u in ['/','/control','/tv','/send']:
         x=c.new_page();x.goto(L+u);v=x.evaluate("async()=>{const o=[];for(const l of document.querySelectorAll('link[rel~=icon],link[rel=apple-touch-icon]')){const i=new Image();i.src=l.href;await i.decode();o.push([l.rel,i.naturalWidth])}return o}");ok('ไอคอนหน้า '+u,sorted(map(tuple,v))==[('apple-touch-icon',180),('icon',192),('icon',512)])
         if u in('/','/control'):
-            k=c.new_cdp_session(x);m=k.send('Page.getAppManifest');ok('Chrome อ่านข้อมูลแอปได้ '+u,not m['errors'] and json.loads(m['data'])['start_url']==u);e=k.send('Page.getInstallabilityErrors')['installabilityErrors'];print(e);ok('ติดตั้งเป็นแอปบนคอมได้ '+u,not [z for z in e if z['errorId']!='in-incognito'])
+            k=c.new_cdp_session(x);mf=k.send('Page.getAppManifest');ok('Chrome อ่านข้อมูลแอปได้ '+u,not mf['errors'] and json.loads(mf['data'])['start_url']==u);e=k.send('Page.getInstallabilityErrors')['installabilityErrors'];print(e);ok('ติดตั้งเป็นแอปบนคอมได้ '+u,not [z for z in e if z['errorId']!='in-incognito'])
         x.close()
     IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';AND='Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
     def phone(ua,url):
@@ -37,6 +37,7 @@ try:
     g=phone(AND,H+'/?save=1');ok('Android บอกวิธีของ Chrome','จุดสามจุด' in g.inner_text('.save') and 'หน้าจอหลัก' in g.inner_text('.save'));shot(g,'android')
     g=phone(IOS+' Line/15.0',H+'/?save=1');ok('เปิดใน LINE บอกให้ไป Safari','Safari' in g.inner_text('.save'))
     g=phone(IOS,H+'/control');ok('หน้าควบคุมจากมือถือยังต้องใส่ PIN',g.evaluate('fetch("/api/settings").then(r=>r.status)')==403)
+    pin=J('/api/settings')['pin'];ok('ใส่ PIN',g.evaluate('p=>fetch("/api/pin",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:p})}).then(r=>r.status)',pin)==200);g.goto(H+'/control');g.wait_for_timeout(1500);g.locator('[data-k=ppl]:visible').first.click();g.wait_for_timeout(500);g.click('#keep2');g.wait_for_timeout(400);ok('หน้าควบคุมบนมือถือเซฟได้','หน้าจอโฮม' in g.inner_text('.save'));shot(g,'ctl')
     off()
     ok('ไม่มี error '+str(errs[:3]),not errs);b.close()
 finally: a.kill();m.kill()
