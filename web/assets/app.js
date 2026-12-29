@@ -410,3 +410,21 @@ export function sw(label, get, set) { const b = h('button', { class: 'sw', role:
 // แถว "เล่นต่อเอง" ที่ท้ายคิว
 export function upRow(s, ...more) { return h('div', { class: 'q up' }, pic(s), h('div', { class: 'm' }, h('b', { class: 'cut' }, s.title), h('div', { class: 'who' }, face('', 'auto'), h('span', { class: 'cut' }, 'เล่นต่อเอง: ' + s.why))), ...more); }
 export const ctl = (d, x = {}) => api('/api/ctl', { do: d, ...x });
+
+// เซฟลิงก์ไว้หน้าจอ: เสนอที่อยู่ชื่อเครื่องเมื่อลองจากมือถือเครื่องนี้แล้วเปิดได้จริงเท่านั้น
+export const saved = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export async function saveHome(name) {
+  const st = live.st || {}, ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(navigator.userAgent), inapp = /\bLine\/|FBAN|FBAV|Instagram/.test(navigator.userAgent);
+  const d = h('dialog', { class: 'save', 'aria-label': 'เซฟไว้หน้าจอ' }), box = h('div', {}), close = h('button', { class: 'btn', onclick: () => d.close() }, 'ปิด'); d.onclose = () => d.remove();
+  d.append(h('img', { src: '/assets/icon-180.png', alt: '', width: 76, height: 76 }), h('h2', {}, 'เซฟไว้หน้าจอ'), box, close); document.body.append(d); d.showModal();
+  const steps = (...l) => h('ol', {}, l.map((t) => h('li', {}, ...[t].flat()))), b = (t) => h('b', {}, t);
+  const how = () => inapp ? steps(['เปิดหน้านี้ใน ', b(ios ? 'Safari' : 'Chrome'), ' ก่อน'], 'แล้วกดเซฟไว้หน้าจออีกครั้ง') : ios ? steps(['กดปุ่ม ', b('แชร์'), ' ใน Safari'], ['เลือก ', b('เพิ่มไปยังหน้าจอโฮม')], ['กด ', b('เพิ่ม')]) : android ? steps(['กดเมนู ', b('จุดสามจุด'), ' ใน Chrome'], ['เลือก ', b('เพิ่มลงในหน้าจอหลัก')], ['กด ', b('เพิ่ม')]) : steps(['กดเมนู ', b('จุดสามจุด'), ' ใน Chrome'], ['เลือก ', b('แคสต์ บันทึก และแชร์')], ['กด ', b('สร้างทางลัด')]);
+  const here = location.hostname, ip = /^[\d.]+$/.test(here);
+  if (location.protocol === 'https:') { box.replaceChildren(h('p', {}, 'ลิงก์นี้เปลี่ยนทุกครั้งที่เปิดโปรแกรม เซฟไว้แล้วครั้งหน้าจะเปิดไม่ได้ ให้ต่อ Wi-Fi เดียวกับคอมแล้วสแกนคิวอาร์สำหรับเซฟที่หน้าปาร์ตี้')); return; }
+  if (!ip || here === '127.0.0.1') { box.replaceChildren(how()); return; }
+  box.replaceChildren(h('p', { role: 'status' }, 'กำลังหาลิงก์ที่ใช้ได้ยาว ๆ')); let ok = false;
+  if (st.home) try { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000); await fetch(st.home + '/healthz', { mode: 'no-cors', cache: 'no-store', signal: c.signal }); clearTimeout(t); ok = true; } catch {}
+  if (!d.open) return;
+  box.replaceChildren(...(ok ? [h('p', {}, 'เปิดลิงก์ประจำเครื่องก่อน แล้วค่อยเซฟ ลิงก์นี้ใช้ได้ต่อแม้คอมได้เลขใหม่จากเราเตอร์'), h('a', { class: 'btn go', href: st.home + location.pathname + '?save=1' + (name ? '&name=' + encodeURIComponent(name) : '') }, 'เปิดลิงก์ประจำเครื่อง')]
+    : [how(), h('p', { class: 'sub' }, 'ถ้าเราเตอร์เปลี่ยนเลขให้คอม ไอคอนนี้จะเปิดไม่ได้ ให้สแกนคิวอาร์แล้วเซฟใหม่')]));
+}

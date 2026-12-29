@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>หน้าควบคุม คิวเพลงปาร์ตี้</title>
 <script>try{document.documentElement.dataset.mode=localStorage.getItem('kq-mode')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{}</script>
-<link rel="icon" href="/assets/icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/icon.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icon-180.png">
+<link rel="manifest" href="/control.webmanifest">
+<meta name="apple-mobile-web-app-title" content="คุมคิวเพลง">
+<meta name="application-name" content="คุมคิวเพลง">
 <link rel="stylesheet" href="/assets/app.css">
 <style>
 body{overflow:hidden}
@@ -115,7 +120,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 #lhead{display:flex;gap:22px;align-items:end}#lhead .mosaic{width:170px;flex:none}#lhead h1{font-size:clamp(28px,3.4vw,46px)}.acts{display:flex;gap:8px;flex-wrap:wrap}
 .full .hit .ic{color:var(--sub)}.full .hit.now b{color:var(--l1)}
 #v-np:not([hidden]){display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:center;overflow:auto}#npt h1{font-size:clamp(22px,2.2vw,34px);margin:16px 0 2px}#npt .acts{margin-top:14px}#npb{height:100%;min-height:260px;display:flex;flex-direction:column;justify-content:center;text-align:center}#npl{flex:1;font-size:clamp(20px,2vw,32px)}#npp{white-space:pre-line;line-height:1.8;max-height:100%}
-#party:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}#pqr{background:#fff;border-radius:22px;padding:12px;width:176px}#pqr svg{display:block;width:100%}
+#party:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}#pqr{background:#fff;border-radius:22px;padding:12px;width:176px}#pqr svg,.kqr svg{display:block;width:100%}#keep:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin-top:18px}.kqr{background:#fff;border-radius:18px;padding:10px;width:132px;margin:0 22px}
 #like{flex:none;color:var(--l1)}
 @media(max-width:1300px){.full #right .tg{font-size:0;min-width:40px}}
 @media(max-width:1180px){#app.full{grid-template:"nav view queue" minmax(0,1fr) "bar bar bar" auto/76px minmax(0,1fr) var(--rw)}#app.full.big{--rw:640px}#v-np:not([hidden]){grid-template-columns:minmax(0,1fr)}.full #pls{display:none}}
@@ -158,7 +163,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 <dialog id="help"><form method="dialog"><h2>ปุ่มลัด</h2><div class="keys"><kbd>Space</kbd><span>เล่นหรือหยุด</span><kbd>N</kbd><span>เพลงต่อไป</span><kbd>← →</kbd><span>ถอยหรือข้าม 10 วินาที</span><kbd>↑ ↓</kbd><span>เสียงดังหรือเบา</span><kbd>/</kbd><span>ไปช่องค้นหา</span><kbd>V</kbd><span>เปิดหรือปิดเสียงนักร้อง</span><kbd>L</kbd><span>เปิดหรือปิดเนื้อร้องบนทีวี</span><kbd>Ctrl Z</kbd><span>เลิกทำในคิว</span></div><button class="btn go">เข้าใจแล้ว</button></form></dialog>
 <script src="/assets/qrcode.js"></script>
 <script type="module">
-import { fixDoor, $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, ready, cats, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still, nye, festOn } from '/assets/app.js';
+import { fixDoor, $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, ready, cats, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still, nye, festOn, saved, saveHome } from '/assets/app.js';
 const PANEL = new URLSearchParams(location.search).get('panel') === '1', DOCK = PANEL && new URLSearchParams(location.search).get('dock') === '1', bg = backdrop(), mode = ownMode(), FULL = DOCK || new URLSearchParams(location.search).get('app') === '1', slim = FULL ? { matches: false } : matchMedia('(max-width:1180px)');
 setTimeout(() => { $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); }, PANEL || still() ? 120 : 850);
 await hostOnly('หน้าควบคุม');
@@ -289,6 +294,7 @@ function netPick(l, cur) {
   if (l.length < 2 || st.public) { nets.replaceChildren(); return; }
   nets.replaceChildren(h('b', {}, 'คิวอาร์ใช้เครือข่าย'), ...l.map((n) => h('button', { class: 'pick' + (n.ip === cur ? ' on' : ''), 'aria-pressed': String(n.ip === cur), onclick: () => act(put('ip', { value: n.ip }).then(() => { toast('เปลี่ยนคิวอาร์แล้ว ลองสแกนใหม่'); netPick(l, n.ip); })) }, h('b', { class: 'cut', style: 'display:block' }, n.name), h('span', { class: 'sub' }, [n.ip, KIND[n.kind]].filter(Boolean).join(', ')))));
 }
+if (!FULL && !saved() && !['localhost', '127.0.0.1'].includes(location.hostname)) { $('#pub').after(h('button', { class: 'btn', id: 'keep2', onclick: () => saveHome() }, 'เซฟหน้านี้ไว้หน้าจอ')); if (new URLSearchParams(location.search).has('save')) { history.replaceState(null, '', '/control'); setTimeout(() => saveHome(), 600); } }
 const pubSw = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st.public, (v) => put('public', { on: v })); pubSw.style.width = '100%'; let pk = '';
 function pub() {
   pubSw.draw(); const k = st.pub + st.url + st.public + st.vpn + st.door + st.pubErr; if (k === pk) return; pk = k;
@@ -436,7 +442,8 @@ const app = FULL ? (() => {
   for (const b of document.querySelectorAll('#qtabs [data-t]')) b.onclick = () => { q.dataset.t = b.dataset.t; for (const x of document.querySelectorAll('#qtabs [data-t]')) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); } };
   const wide = $('#wide'), setWide = (v) => { root.classList.toggle('big', v); wide.replaceChildren(icon('wide', 19), v ? 'ย่อ' : 'ขยาย'); wide.setAttribute('aria-pressed', String(v)); try { localStorage.setItem('kq-wide', v ? '1' : ''); } catch {} for (const t of [16, 200, 450]) setTimeout(pill, t); }; wide.onclick = () => setWide(!root.classList.contains('big')); try { setWide(localStorage.getItem('kq-wide') === '1'); } catch { setWide(false); }
   // ปาร์ตี้
-  $('#v-ppl h2').textContent = 'ปาร์ตี้'; $('#party').hidden = false; const code = h('div', { id: 'pqr' }), link = h('p', { style: 'overflow-wrap:anywhere;user-select:all' }); let url = '';
+  $('#v-ppl h2').textContent = 'ปาร์ตี้'; $('#party').hidden = false; const code = h('div', { id: 'pqr' }), link = h('p', { style: 'overflow-wrap:anywhere;user-select:all' }); let url = '', hm = '';
+  const keep = h('div', { class: 'set', id: 'keep', hidden: true }), kq = h('div', { class: 'kqr' }); $('#party').after(keep);
   $('#party').append(code, h('div', { class: 'set' }, h('b', {}, 'ให้แขกสแกนเพื่อเพิ่มเพลง'), link, h('div', { class: 'acts' }, h('button', { class: 'btn go sm', onclick: tv }, icon('tv', 19), 'เปิดจอทีวี'), h('button', { class: 'btn sm', onclick: () => act(ctl('fair')) }, 'จัดให้ร้องทั่วถึง'), h('button', { class: 'btn sm', onclick: () => { timers(); $('#timer').showModal(); } }, 'ตั้งเวลาจบงาน'), solo())));
   $('#saveq').after(h('button', { class: 'btn', onclick: () => make() }, icon('plus', 19), 'เพลย์ลิสต์ใหม่')); $('#v-sets h2').textContent = 'คลังเพลง'; $('#sets').before(h('div', { class: 'find' }, sf, icon('search', 22)), found, rcat, pall, own);
   if (DOCK) $('#v-find').replaceChildren();
@@ -449,6 +456,7 @@ const app = FULL ? (() => {
     frame(p) { if (view === 'np' && lc) roll.draw(tidy(p, st.playing) - (ly.offset || 0)); },
     draw() {
       quick.forEach((s) => s.draw()); now(); if (st.url !== url) { url = st.url; code.replaceChildren(qr(url)); link.textContent = url; }
+      if (st.home !== hm) { hm = st.home; keep.hidden = !hm; if (hm) { kq.replaceChildren(qr(hm + '/?save=1')); keep.replaceChildren(kq, h('div', { class: 'set' }, h('b', {}, 'เซฟเป็นไอคอนไว้ใช้ครั้งหน้า'), h('p', { class: 'sub' }, 'สแกนตอนต่อ Wi-Fi บ้าน แล้วเพิ่มลงหน้าจอมือถือ ใช้ได้กับ iPhone และ Android 12 ขึ้นไป ลิงก์นี้ใช้ชื่อคอม จึงไม่เปลี่ยนตามเลขเครื่อง'), h('p', { style: 'overflow-wrap:anywhere;user-select:all' }, hm), h('p', { class: 'sub' }, 'หน้าควบคุมบนมือถือหรือคอมเครื่องอื่น'), h('p', { style: 'overflow-wrap:anywhere;user-select:all' }, hm + '/control'))); } }
       const k = (st.now?.key || '') + st.playing; if (k !== hk) { const song = hk.slice(0, 12) !== k.slice(0, 12); hk = k; if (view === 'home') { home(); if (song) hint(); } if (view === 'list' && song) drawList(); }
       if (asked === null) asked = !!st.now; if (st.now && !asked) { asked = true; setTimeout(need, 300); } if (!st.now) asked = false; // เปิดแอปมาไม่เล่นเองจนกว่าจะกด
       const on = st.playing && !!st.now; if (on && !was) up({ kq: 'quiet' }); was = on; over();

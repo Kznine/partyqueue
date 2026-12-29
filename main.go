@@ -66,6 +66,7 @@ type State struct {
 	LockAdd   bool     `json:"lockAdd"`
 	TV        string   `json:"tv"`
 	URL       string   `json:"url"`
+	Home      string   `json:"home"` // ลิงก์ชื่อเครื่อง ใช้ได้ต่อแม้เราเตอร์เปลี่ยนเลขให้คอม
 	HasKey    bool     `json:"hasKey"`
 	Searches  int      `json:"searches"`
 	LyricsRev int      `json:"lyricsRev"`
@@ -331,6 +332,9 @@ func (a *App) viewLocked() State {
 	s.VPN = vpn
 	s.PubErr = a.pubErr
 	s.URL, s.Public = fmt.Sprintf("http://%s:%d", n.IP, a.port), a.cfg.Public
+	if h := homeName(); h != "" && vpn != "only" {
+		s.Home = fmt.Sprintf("http://%s:%d", h, a.port)
+	}
 	if s.Pub == "on" {
 		s.URL = a.pubURL
 	}
@@ -667,6 +671,7 @@ func (a *App) routes() http.Handler {
 			_, _ = w.Write(b)
 		}
 	}
+	icons(m, sub)
 	m.HandleFunc("GET /{$}", page("phone.html"))
 	m.HandleFunc("GET /tv", page("tv.html"))
 	m.HandleFunc("GET /control", page("control.html"))
