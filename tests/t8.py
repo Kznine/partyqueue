@@ -74,6 +74,7 @@ try:
         for _ in range(60):
             if SE()['dock']: break
             ct.wait_for_timeout(200)
+        y.wait_for_timeout(3000) # หน้าต่างรีเฟรชตัวเองหลังส่วนขยายโหลดใหม่
         f=frame(80);print([w.url for w in c.service_workers],SE()['dock'],y.evaluate(G),[x.url for x in y.frames]);ok('ส่วนขยายโหลดตัวเองใหม่แล้วแอปกลับมา',bool(f) and SE()['dock'] is True);y.wait_for_timeout(900)
         g=y.evaluate(G);ok(f'หน้าแรกคลุมทั้งหน้าต่าง {g}',g['top']=='kqdock' and not g['hole']);shot(y,'empty')
         f.click('#qtabs [data-t=s]');y.wait_for_timeout(300)
