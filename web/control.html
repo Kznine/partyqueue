@@ -339,7 +339,7 @@ if (PANEL) {
 // ---- แอปเต็มรูปแบบ: คลังเพลง ตัวเล่นในหน้าต่าง และช่องที่มองเห็น YouTube
 const app = FULL ? (() => {
   const root = $('#app'), pv = $('#pv'), pf = $('iframe', pv), q = $('#q'), up = (m) => parent !== window && parent.postMessage(m, '*'), sets = (d, x = {}) => api('/api/sets/do', { do: d, ...x });
-  let R = [], L = { sets: [], history: [], top: [] }, open = '', asked = null, dead = false, picks = [], box = '', gap = '', was = false;
+  let R = [], L = { sets: [], history: [], top: [] }, open = '', asked = null, dead = false, picks = [], you = [], box = '', gap = '', was = false;
   const local = () => { try { return !!pf.contentWindow.kqOn?.(); } catch { return false; } };
   const begin = () => { try { pf.contentWindow.kqBegin?.(); } catch {} };
   const free = () => !st?.tv || st.tv.startsWith('mini-') || dead; // ไม่มีจอทีวีเล่นอยู่ จึงเล่นในหน้าต่างนี้ได้
@@ -384,17 +384,20 @@ const app = FULL ? (() => {
   let lq = { id: '', v: '' };
   const match = (s, q, more = '') => { const t = `${s.title} ${s.channel} ${more}`.toLowerCase(); return q.toLowerCase().split(/\s+/).every((w) => t.includes(w)); };
   const sf = h('input', { type: 'search', id: 'sfind', placeholder: 'ค้นเพลง ศิลปิน หรือหมวด', 'aria-label': 'ค้นเพลงในคลัง' }), found = h('div', { class: 'set', id: 'found', hidden: true }), rcat = h('div', { id: 'rcat' }), own = h('h3', {}, 'เพลย์ลิสต์ของคุณ'), pall = h('div', {}, prepBox('all'));
+  let sfT, sfN = 0;
   function seek() {
     const v = sf.value.trim(), rest = [rcat, pall, own, $('#sets')]; let e = $('#sets').nextElementSibling; while (e) { rest.push(e); e = e.nextElementSibling; } for (const x of rest) x.hidden = !!v; found.hidden = !v; if (!v) return;
-    const seen = new Set(), r = []; for (const x of [...R, ...L.sets]) for (const s of x.songs) if (!seen.has(s.vid) && match(s, v, x.name + ' ' + (x.tags || ''))) { seen.add(s.vid); r.push(s); } for (const s of [...L.top, ...L.history]) if (!seen.has(s.vid) && match(s, v)) { seen.add(s.vid); r.push(s); }
-    found.replaceChildren(h('p', { class: 'sub' }, r.length ? `พบ ${r.length} เพลง` : 'ไม่พบในคลัง ลองค้นใน YouTube'), h('ul', { class: 'hits' }, r.slice(0, 60).map((s) => row(s))));
+    clearTimeout(sfT); const me = ++sfN; sfT = setTimeout(() => api('/api/suggest?own=1&q=' + encodeURIComponent(v)).then((d) => {
+      if (me !== sfN) return; const r = d.songs, to = (t) => { sf.value = t; seek(); };
+      found.replaceChildren(...[d.fix && h('p', {}, h('button', { class: 'btn sm', onclick: () => to(d.fix) }, 'หมายถึง ' + d.fix + ' ใช่ไหม')), d.people.length > 0 && h('div', { class: 'chips' }, d.people.map((p) => h('button', { class: 'btn sm', onclick: () => to(p.name) }, `${p.name} ${p.n} เพลง`))), h('p', { class: 'sub' }, r.length ? `พบ ${r.length}${r.length === 60 ? '+' : ''} เพลง` : 'ไม่พบในคลัง ลองค้นใน YouTube'), h('ul', { class: 'hits' }, r.map((s) => row(s)))].filter(Boolean));
+    }).catch(() => {}), 120);
   }
   sf.oninput = seek; const packs = () => ready().then((l) => { R = l; rcat.replaceChildren(h('h3', { style: 'margin-bottom:12px' }, 'หมวดพร้อมใช้'), cats(R, (c) => show(c.id))); if (view === 'home') home(); if (view === 'list') drawList(); if (sf.value) seek(); }).catch(() => {});
   const eve = nye();
   function home() {
     const n = st?.now || L.history[0], sec = (t, l, f, c = 'tiles') => l.length ? [h('h2', {}, t), h('div', { class: c }, l.map(f))] : [];
     $('#v-home').replaceChildren(eve, ...(n ? [h('div', { id: 'hero' }, h('div', {}, h('p', {}, st?.now ? 'กำลังเล่น' : 'ฟังต่อจากครั้งก่อน'), h('h1', { class: 'two' }, n.title), h('button', { class: 'btn', onclick: () => st?.now ? go('np') : one(n) }, st?.now ? 'เปิดหน้ากำลังเล่น' : 'เล่นต่อ')), pic(n))] : [h('div', { class: 'note' }, h('h2', {}, 'เริ่มจากค้นหาเพลงแรก'), h('p', { class: 'sub', style: 'margin:6px 0 14px' }, 'เพลงที่เล่นและเพลย์ลิสต์จะมาอยู่ที่หน้านี้'), h('button', { class: 'btn go', onclick: () => go('find') }, DOCK ? 'เปิด YouTube' : 'ค้นหาเพลง'))]),
-      ...(R.length ? [h('h2', {}, 'เลือกตามหมวด'), cats(R, (c) => show(c.id))] : []), ...sec('เพลย์ลิสต์ของคุณ', L.sets.slice(0, 8), setTile), ...sec('แนะนำสำหรับคุณ', picks.slice(0, 10), tile), ...sec('ฟังบ่อย', L.top.slice(0, 10), tile), ...sec('ฟังล่าสุด', plainly(L.history).slice(0, 10), tile));
+      ...(R.length ? [h('h2', {}, 'เลือกตามหมวด'), cats(R, (c) => show(c.id))] : []), ...sec('เพลย์ลิสต์ของคุณ', L.sets.slice(0, 8), setTile), ...sec('แนะนำสำหรับคุณ', picks.slice(0, 12), tile), ...sec('จากเพลงที่คุณเพิ่ม', you.slice(0, 12), tile), ...sec('ฟังบ่อย', L.top.slice(0, 10), tile), ...sec('ฟังล่าสุด', plainly(L.history).slice(0, 10), tile));
   }
   const plainly = (l) => { const s = new Set(); return l.filter((x) => !s.has(x.vid) && s.add(x.vid)); };
   function lib(d) {
@@ -441,7 +444,7 @@ const app = FULL ? (() => {
   let hk = '';
   return {
     need, pick, lib, lyrics: lyr, dead(v) { if (v !== dead) { dead = v; } over(); },
-    go(k) { if (k === 'home') { home(); api('/api/home').then((d) => { picks = d.picks || []; if (view === 'home') home(); }).catch(() => {}); shelves(); } if (k === 'ly' && !lyKey) lyrics(); if (k === 'sets') prep('all'); setTimeout(pill, 420); },
+    go(k) { if (k === 'home') { home(); api('/api/home').then((d) => { picks = d.picks || []; you = d.you || []; if (view === 'home') home(); }).catch(() => {}); shelves(); } if (k === 'ly' && !lyKey) lyrics(); if (k === 'sets') prep('all'); setTimeout(pill, 420); },
     frame(p) { if (view === 'np' && lc) roll.draw(tidy(p, st.playing) - (ly.offset || 0)); },
     draw() {
       quick.forEach((s) => s.draw()); now(); if (st.url !== url) { url = st.url; code.replaceChildren(qr(url)); link.textContent = url; }

@@ -117,6 +117,7 @@ type Config struct {
 type Play struct {
 	Song  Song      `json:"song"`
 	Count int       `json:"count"`
+	Skips int       `json:"skips,omitempty"`
 	Last  time.Time `json:"last"`
 }
 
@@ -140,6 +141,7 @@ type App struct {
 	pubID    string
 	pubStop  func()
 	pubKick  chan struct{}
+	skipping bool // เจ้าของงานกดข้าม ไม่ใช่เล่นจบเอง
 	doorKick chan struct{}
 	lanIn    bool // มีมือถือในบ้านเข้ามาถึงแล้ว
 	pubErr   string
@@ -408,6 +410,15 @@ func (a *App) tickLocked() map[string]any {
 
 // ---------- คิว
 
+// posNowLocked คืนเวลาที่เล่นถึง known เป็นเท็จเมื่อไม่มีจอไหนรายงาน
+func (a *App) posNowLocked() (p float64, known bool) {
+	p = a.pos
+	if a.st.Playing && !a.posAt.IsZero() && time.Since(a.posAt) < 5*time.Second {
+		p += time.Since(a.posAt).Seconds()
+	}
+	return p, !a.posAt.IsZero()
+}
+
 func (a *App) nextLocked() {
 	if n := a.st.Now; n != nil {
 		n.At = time.Now().UnixMilli()
@@ -422,8 +433,12 @@ func (a *App) nextLocked() {
 			p = &Play{Song: c}
 			a.cfg.Plays[n.VID] = p
 		}
-		p.Count++
-		p.Last = time.Now()
+		if at, ok := a.posNowLocked(); ok && a.skipping && n.Dur > 60 && at < float64(n.Dur)*.35 { // กดข้ามตั้งแต่ต้น ไม่นับว่าชอบ
+			p.Skips++
+		} else {
+			p.Count++
+			p.Last = time.Now()
+		}
 	}
 	a.st.Now = nil
 	if len(a.st.Queue) > 0 {
@@ -742,7 +757,10 @@ func (a *App) routes() http.Handler {
 			return map[string]any{"songs": []Song{s}, "link": true}, nil
 		}
 		list, cached, err := a.yt.search(q, c.id)
-		if err != nil {
+		if err != nil { // โควตาหมดหรือเน็ตหลุด ยังเลือกเพลงที่มีในเครื่องได้
+			if f := a.yt.find(q, nil, 30); len(f.Songs) > 0 {
+				return map[string]any{"songs": f.Songs, "mix": []Song{}, "local": err.Error()}, nil
+			}
 			return nil, err
 		}
 		if askMixRe.MatchString(q) { // ตั้งใจหาคลิปรวม ก็ให้เห็น
@@ -756,10 +774,17 @@ func (a *App) routes() http.Handler {
 		return map[string]any{"songs": l}, err
 	}))
 	m.HandleFunc("/api/suggest", a.api(member, "GET", func(c *ctx) (any, error) {
-		return map[string]any{"songs": a.yt.suggest(cleanText(c.r.URL.Query().Get("q"), 120))}, nil
+		q, own, n := c.r.URL.Query(), []Song{}, 24
+		if c.host && q.Get("own") != "" {
+			a.mu.Lock()
+			own = a.ownSongsLocked()
+			a.mu.Unlock()
+			n = 60
+		}
+		return a.yt.find(cleanText(q.Get("q"), 120), own, n), nil
 	}))
 	m.HandleFunc("/api/ready", a.api(member, "GET", func(c *ctx) (any, error) { return map[string]any{"cats": a.yt.readyList()}, nil }))
-	m.HandleFunc("/api/home", a.api(member, "GET", func(c *ctx) (any, error) { return a.yt.home(), nil }))
+	m.HandleFunc("/api/home", a.api(member, "GET", func(c *ctx) (any, error) { return a.yt.home(c.id), nil }))
 	m.HandleFunc("/api/add", a.api(member, "POST", func(c *ctx) (any, error) {
 		var in struct {
 			VID  string
@@ -932,7 +957,9 @@ func (a *App) control(c *ctx) (any, error) {
 			a.nextLocked()
 		}
 	case "next":
+		a.skipping = true
 		a.nextLocked()
+		a.skipping = false
 	case "restart":
 		a.pos, a.posAt = 0, time.Now()
 		a.sendLocked("seek", map[string]float64{"pos": 0})

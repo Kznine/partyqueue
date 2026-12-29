@@ -50,6 +50,14 @@ func artists(s Song) []string {
 	if ch := squash(chanRe.ReplaceAllString(s.Channel, " ")); len([]rune(ch)) >= 2 && !s.Kara {
 		out = append(out, ch)
 	}
+	for _, n := range whoSings(s) { // คลิปของค่าย ชื่อช่องไม่ใช่ศิลปิน
+		for _, x := range allNames(n) {
+			if len([]rune(x)) >= 2 {
+				out = addOnce(out, x)
+			}
+		}
+		out = addOnce(out, squash(n))
+	}
 	if n := songNames(s.Title); len(n) > 1 && !s.Kara {
 		for _, p := range n[:2] {
 			q := squash(p)
@@ -64,6 +72,12 @@ func artists(s Song) []string {
 // artistName เลือกคำที่จะใช้ค้นหาศิลปิน
 func artistName(s Song) string {
 	if s.Kara {
+		return ""
+	}
+	if w := whoSings(s); len(w) > 0 {
+		return w[0]
+	}
+	if labelRe.MatchString(s.Channel) { // ค้นด้วยชื่อค่ายได้เพลงปนกันทุกแนว
 		return ""
 	}
 	as := artists(s)
@@ -117,6 +131,7 @@ func genres(s Song) map[string]bool {
 }
 
 type autoSeed struct {
+	own      bool // เจ้าของงานดูเอง เห็นเพลงที่ชอบและที่เคยเปิดได้
 	by, mood string
 	now      Song
 	seeds    []Song // เพลงที่คนเลือกล่าสุด น้ำหนักมากไปน้อย
@@ -152,8 +167,23 @@ type autoPick struct {
 }
 
 func (y *YT) rank(sd autoSeed) []autoPick {
+	plays, liked := map[string]Play{}, map[string]bool{}
+	y.a.mu.Lock()
+	for id, p := range y.a.cfg.Plays {
+		plays[id] = *p
+	}
+	if i := y.a.setAtLocked(likeID); i >= 0 {
+		for _, s := range y.a.cfg.Sets[i].Songs {
+			liked[s.VID] = true
+		}
+	}
+	y.a.mu.Unlock()
 	y.mu.Lock()
 	defer y.mu.Unlock()
+	seedCats, seedWho := map[string]map[string]bool{}, make([]map[string]bool, len(sd.seeds))
+	for i, x := range sd.seeds {
+		seedCats[x.VID], seedWho[i] = catsOf(x), whoKeys(x)
+	}
 	pool, lib, together, hot := map[string]Song{}, map[string]bool{}, map[string]float64{}, map[string]bool{}
 	for id, c := range y.songs {
 		if !readyIDs[id] { // หมวดพร้อมใช้เข้ามาเฉพาะตอนที่คนเปิดเพลงในหมวดนั้น
@@ -187,9 +217,14 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 			}
 			if c, ok := y.songs[s.VID]; ok {
 				l = append(l, c.Songs[0])
+			} else if sd.by == "home" {
+				l = append(l, s)
 			}
 		}
-		if on {
+		for _, x := range sd.seeds { // ศิลปินอยู่หมวดเดียวกัน ก็นับว่าแนวเดียวกัน
+			on = on || seedCats[x.VID][r.ID]
+		}
+		if on && (r.ID != "r-kara" || sd.kara) {
 			group(l, 2.5)
 		}
 	}
@@ -206,6 +241,13 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 	for _, s := range y.pop.Songs {
 		hot[s.VID] = true
 	}
+	if sd.own { // หน้าแนะนำเลือกจากเพลงที่คนในบ้านเคยเปิดหรือกดชอบด้วย
+		for id, p := range plays {
+			if _, ok := pool[id]; !ok {
+				pool[id] = p.Song
+			}
+		}
+	}
 	inMood := map[string]bool{}
 	mood := moodByID(sd.mood)
 	if mood != nil {
@@ -215,7 +257,7 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 	}
 	out := []autoPick{}
 	for id, s := range pool {
-		if y.bad[id] || s.Dur < 90 || s.Dur > 480 || fillerRe.MatchString(s.Title) || isMix(s) || (s.Cat != "" && s.Cat != "10" && !s.Kara) {
+		if y.bad[id] || s.Dur < 90 && (s.Dur > 0 || sd.by != "home") || s.Dur > 480 || fillerRe.MatchString(s.Title) || isMix(s) || (s.Cat != "" && s.Cat != "10" && !s.Kara) {
 			continue
 		}
 		wantKara := sd.kara || sd.mood == "kara" || sd.mood == "inter" && s.Kara
@@ -231,14 +273,17 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 		}
 		p := autoPick{song: s, why: "ใกล้เคียงกัน"}
 		artist, genre := 0.0, 0.0
-		hay := squash(s.Title + " " + s.Channel)
-		g := genres(s)
+		g, who, cats, name := genres(s), whoKeys(s), catsOf(s), ""
 		for i, x := range sd.seeds {
 			w := 1 / float64(i+1)
-			for _, n := range artists(x) {
-				if strings.Contains(hay, n) {
-					artist = max(artist, 5*w)
+			if share(who, seedWho[i]) {
+				if artist == 0 {
+					name = strings.Join(whoSings(x), ", ")
 				}
+				artist = max(artist, 5*w)
+			}
+			if share(cats, seedCats[x.VID]) {
+				genre = max(genre, 2.5*w)
 			}
 			for k := range genres(x) {
 				if g[k] {
@@ -275,12 +320,20 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 		default:
 			p.score += artist + genre*1.3
 			// ผสม: ไม่ให้ช่องเดียวเล่นติดกันเกินสองเพลง
-			if n := len(sd.recent); n > 1 && sd.recent[n-1].Channel == s.Channel && sd.recent[n-2].Channel == s.Channel {
+			if n := len(sd.recent); n > 1 && share(who, whoKeys(sd.recent[n-1])) && share(who, whoKeys(sd.recent[n-2])) {
 				p.score -= 5
 			}
 		}
 		if hot[id] {
 			p.score += .8
+		}
+		pl := plays[id]
+		p.score += min(1.5, float64(pl.Count)*.5) - min(6, float64(pl.Skips)*2) // เพลงที่เคยถูกข้าม ค่อย ๆ หายไป
+		if liked[id] {
+			p.score += 1.5
+		}
+		if sd.by == "home" {
+			p.score -= min(2.4, float64(y.shown[id])*.3)
 		}
 		switch {
 		case sd.by == "library":
@@ -289,6 +342,13 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 			p.why = mood.Name
 		case artist >= 2.5:
 			p.why = "ศิลปินเดียวกัน"
+			if sd.by == "home" && name != "" {
+				p.why = "เพราะมีเพลงของ " + name
+			}
+		case sd.own && liked[id]:
+			p.why = "เพลงที่กดชอบไว้"
+		case sd.own && pl.Count >= 2:
+			p.why = "เปิดบ่อยที่นี่"
 		case genre >= 1:
 			p.why = "แนวเดียวกัน"
 		case hot[id]:

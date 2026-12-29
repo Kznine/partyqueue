@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -54,6 +53,8 @@ type YT struct {
 	api     string
 	oembed  string
 	readyAt time.Time
+	docs    map[string]findDoc
+	shown   map[string]int
 	prep    lyrPrep
 	img     string
 	lrc     string
@@ -87,7 +88,7 @@ func newYT(a *App) *YT {
 		api: env("KQ_API", "https://www.googleapis.com/youtube/v3"), oembed: env("KQ_OEMBED", "https://www.youtube.com/oembed"),
 		img: env("KQ_IMG", "https://i.ytimg.com/vi"), lrc: env("KQ_LRC", "https://lrclib.net/api"),
 		cache: map[string]cached{}, songs: map[string]cached{}, lib: map[string]*Source{}, bad: map[string]bool{},
-		covers: map[string]pic{}, flight: map[string]*sync.Mutex{}, lyrBusy: map[string]bool{}}
+		covers: map[string]pic{}, flight: map[string]*sync.Mutex{}, lyrBusy: map[string]bool{}, shown: map[string]int{}}
 	var f ytFile
 	if readJSON(filepath.Join(a.dir, "youtube.json"), &f) == nil {
 		for k, v := range f.Cache {
@@ -343,8 +344,7 @@ func (y *YT) search(q, who string) ([]Song, bool, error) {
 	lock.Lock()
 	defer lock.Unlock()
 	y.mu.Lock()
-	c, ok := y.cache[k]
-	if ok && time.Since(c.At) < 7*24*time.Hour {
+	if c, ok := y.cachedAskLocked(q); ok {
 		l := y.usable(c.Songs)
 		y.mu.Unlock()
 		return l, true, nil
@@ -488,14 +488,29 @@ func (y *YT) popular() []Song {
 	if key == "" {
 		return c.Songs
 	}
-	var r struct{ Items []ytVideo }
-	if err := y.get("/videos", url.Values{"part": {videoParts}, "chart": {"mostPopular"}, "videoCategoryId": {"10"}, "regionCode": {"TH"}, "maxResults": {"50"}, "maxWidth": {"1920"}}, key, &r); err != nil {
-		return c.Songs
-	}
-	l := []Song{}
-	for _, v := range r.Items {
-		if s, ok := v.song(); ok && !isMix(s) && !fillerRe.MatchString(s.Title) {
-			l = append(l, s)
+	l, page := []Song{}, ""
+	for range 4 { // หน้าละ 1 หน่วยจาก 10,000 ไม่ใช่โควตาค้นหา
+		var r struct {
+			Items         []ytVideo
+			NextPageToken string
+		}
+		p := url.Values{"part": {videoParts}, "chart": {"mostPopular"}, "videoCategoryId": {"10"}, "regionCode": {"TH"}, "maxResults": {"50"}, "maxWidth": {"1920"}}
+		if page != "" {
+			p.Set("pageToken", page)
+		}
+		if err := y.get("/videos", p, key, &r); err != nil {
+			if page == "" {
+				return c.Songs
+			}
+			break
+		}
+		for _, v := range r.Items {
+			if s, ok := v.song(); ok && !isMix(s) && !fillerRe.MatchString(s.Title) {
+				l = append(l, s)
+			}
+		}
+		if page = r.NextPageToken; page == "" {
+			break
 		}
 	}
 	y.mu.Lock()
@@ -511,141 +526,110 @@ type Pick struct {
 	Why string `json:"why"`
 }
 
-func (y *YT) home() any {
+// home แนะนำสามแถว: เข้ากับปาร์ตี้ตอนนี้ ตรงรสนิยมของคนที่เปิดดู และเพลงฮิต
+func (y *YT) home(who string) any {
 	pop := y.popular()
-	y.a.mu.Lock()
-	taken, chans := map[string]bool{}, map[string]float64{}
-	mark := func(s Song, w float64) { taken[s.VID] = true; chans[s.Channel] += w }
-	if n := y.a.st.Now; n != nil {
-		mark(*n, 3)
+	y.readyFill()
+	a := y.a
+	a.mu.Lock()
+	taken := []Song{}
+	party := []Song{}
+	if n := a.st.Now; n != nil {
+		party, taken = append(party, *n), append(taken, *n)
 	}
-	for _, s := range y.a.st.Queue {
-		mark(s, 1.5)
+	for i := len(a.st.Queue) - 1; i >= 0; i-- { // เพลงที่เพิ่งเพิ่มบอกทิศทางของงานได้ดีสุด
+		if s := a.st.Queue[i]; len(party) < 4 && s.ByID != "auto" {
+			party = append(party, s)
+		}
+		taken = append(taken, a.st.Queue[i])
 	}
-	h := y.a.history
-	if len(h) > 15 {
-		h = h[len(h)-15:]
-	}
-	for _, s := range h {
-		mark(s, 1)
-	}
-	plays := map[string]int{}
-	pool := map[string]Song{}
-	for id, p := range y.a.cfg.Plays {
-		plays[id], pool[id] = p.Count, p.Song
-	}
-	y.a.mu.Unlock()
-	y.mu.Lock()
-	for id, c := range y.songs {
-		pool[id] = c.Songs[0]
-	}
-	for _, src := range y.lib {
-		for _, s := range src.Songs {
-			pool[s.VID] = s
+	mine := []Song{}
+	for i := len(a.st.Queue) - 1; i >= 0 && who != ""; i-- {
+		if a.st.Queue[i].ByID == who {
+			mine = append(mine, a.st.Queue[i])
 		}
 	}
-	for id := range y.bad {
-		delete(pool, id)
+	for i := len(a.history) - 1; i >= 0; i-- {
+		s := a.history[i]
+		if len(a.history)-i <= 20 {
+			taken = append(taken, s)
+		}
+		if s.ByID != "auto" && len(party) < 7 {
+			party = append(party, s)
+		}
+		if who != "" && s.ByID == who && len(mine) < 6 {
+			mine = append(mine, s)
+		}
+	}
+	if len(party) == 0 && who == "host" { // ยังไม่มีใครเพิ่มเพลง ใช้เพลงที่ชอบและเพลงที่เปิดบ่อย
+		if i := a.setAtLocked(likeID); i >= 0 {
+			party = append(party, a.cfg.Sets[i].Songs[:min(4, len(a.cfg.Sets[i].Songs))]...)
+		}
+		top := []Play{}
+		for _, p := range a.cfg.Plays {
+			if p.Count > p.Skips {
+				top = append(top, *p)
+			}
+		}
+		sort.Slice(top, func(i, j int) bool { return top[i].Count > top[j].Count })
+		for _, p := range top[:min(4, len(top))] {
+			party = append(party, p.Song)
+		}
+	}
+	a.mu.Unlock()
+	mine = mine[:min(6, len(mine))]
+	used := append([]Song{}, taken...)
+	row := func(seeds []Song, need float64) []Pick {
+		out := []Pick{}
+		if len(seeds) == 0 {
+			return out
+		}
+		per := map[string]int{}
+		l := y.rank(autoSeed{by: "home", own: who == "host", now: seeds[0], seeds: seeds, kara: seeds[0].Kara})
+	next:
+		for _, c := range l {
+			if len(out) >= 12 || c.score < need {
+				break
+			}
+			for _, u := range used {
+				if sameSong(c.song, u) || sameSong(u, c.song) {
+					continue next
+				}
+			}
+			for k := range whoKeys(c.song) { // ไม่ให้ศิลปินเดียวกินทั้งแถว
+				if per[k]++; per[k] > 2 {
+					continue next
+				}
+			}
+			out, used = append(out, Pick{c.song, c.why}), append(used, c.song)
+		}
+		return out
+	}
+	you := []Pick{}
+	if len(mine) >= 2 {
+		if you = row(mine, 4); len(you) < 3 {
+			you, used = []Pick{}, append([]Song{}, taken...)
+		}
+	}
+	picks := row(party, 2.5)
+	y.mu.Lock()
+	for _, l := range [][]Pick{picks, you} {
+		for _, p := range l {
+			y.shown[p.VID]++ // ครั้งหน้าเปลี่ยนเพลงให้เห็นบ้าง
+		}
 	}
 	y.mu.Unlock()
-	rank := map[string]int{}
-	for i, s := range pop {
-		rank[s.VID] = i + 1
-	}
-	type cand struct {
-		Pick
-		score float64
-	}
-	cs := []cand{}
-	for id, s := range pool {
-		if taken[id] || isMix(s) || s.Dur > 0 && s.Dur < 60 || fillerRe.MatchString(s.Title) {
-			continue
-		}
-		c := cand{Pick: Pick{Song: s}}
-		if w := chans[s.Channel]; w > 0 {
-			c.score += 2 + min(w, 6)
-			c.Why = "ช่องเดียวกับเพลงในงาน"
-		}
-		if n := plays[id]; n > 0 {
-			c.score += 1 + min(float64(n), 5)
-			if c.Why == "" {
-				c.Why = fmt.Sprintf("เคยร้อง %d ครั้ง", n)
-			}
-		}
-		if r := rank[id]; r > 0 {
-			c.score += 2 - float64(r)/50
-			if c.Why == "" {
-				c.Why = "กำลังฮิตในไทย"
-			}
-		}
-		if c.score > 0 {
-			cs = append(cs, c)
-		}
-	}
-	sort.Slice(cs, func(i, j int) bool {
-		if cs[i].score != cs[j].score {
-			return cs[i].score > cs[j].score
-		}
-		return cs[i].VID < cs[j].VID
-	})
-	picks, per := []Pick{}, map[string]int{}
-	for _, c := range cs { // ไม่ให้ช่องเดียวกินทั้งแถว
-		if per[c.Channel] < 3 && len(picks) < 12 {
-			per[c.Channel]++
-			picks = append(picks, c.Pick)
-		}
-	}
 	hits := []Song{}
+	in := map[string]bool{}
+	for _, s := range used {
+		in[s.VID] = true
+	}
 	for _, s := range pop {
-		if !taken[s.VID] && len(hits) < 20 {
+		if !in[s.VID] && len(hits) < 20 {
 			hits = append(hits, s)
 		}
 	}
-	return map[string]any{"picks": picks, "hits": hits}
-}
-
-func (y *YT) suggest(q string) []Song {
-	words := strings.Fields(strings.ToLower(q))
-	out := []Song{}
-	if len(words) == 0 {
-		return out
-	}
-	y.mu.Lock()
-	defer y.mu.Unlock()
-	seen := map[string]bool{}
-	try := func(s Song, more string) {
-		t := strings.ToLower(s.Title + " " + s.Channel + " " + more)
-		if seen[s.VID] || y.bad[s.VID] || isMix(s) && !askMixRe.MatchString(q) || s.Dur > 0 && s.Dur < 60 {
-			return
-		}
-		for _, w := range words {
-			if !strings.Contains(t, w) {
-				return
-			}
-		}
-		seen[s.VID] = true
-		out = append(out, s)
-	}
-	for _, r := range ready {
-		for _, s := range y.readyLocked(r) {
-			try(s, r.Name+" "+r.Tags)
-		}
-	}
-	for _, src := range y.lib {
-		for _, s := range src.Songs {
-			try(s, "")
-		}
-	}
-	for _, c := range y.songs {
-		try(c.Songs[0], "")
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Views != out[j].Views {
-			return out[i].Views > out[j].Views
-		}
-		return out[i].VID < out[j].VID
-	})
-	return out[:min(len(out), 20)]
+	return map[string]any{"picks": picks, "you": you, "hits": hits}
 }
 
 // ---------- คลังเพลงจากช่องหรือเพลย์ลิสต์

@@ -292,7 +292,7 @@ export function ready() {
 export const cats = (l, open) => h('div', { class: 'moods' }, l.map((c) => h('button', { 'data-cat': c.id, style: `background:linear-gradient(120deg,${c.bg});color:${c.fg}`, onclick: () => open(c) }, h('b', {}, c.name), h('span', {}, c.songs.length + ' เพลง'))));
 export function searchView(root, { host, flyTo }) {
   const input = h('input', { type: 'search', id: 'find', enterkeyhint: 'search', autocomplete: 'off', placeholder: 'ค้นหาใน YouTube หรือวางลิงก์', 'aria-label': 'ค้นหาใน YouTube หรือวางลิงก์' });
-  const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = false, last = null, home = null;
+  const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = '', last = null, home = null;
   root.classList.add('search'); root.append(h('div', { class: 'find' }, input, icon('search', 22)), out);
   const btns = new Set();
   const paint = (b) => { const st = live.st || { queue: [] }, v = b.vid, inq = st.queue.some((q) => q.vid === v), now = st.now?.vid === v; b.disabled = inq || now; b.textContent = now ? 'กำลังเล่น' : inq ? 'อยู่ในคิว' : 'เพิ่ม'; };
@@ -317,8 +317,8 @@ export function searchView(root, { host, flyTo }) {
     let d, rd; try { [d, rd] = await Promise.all([api('/api/home'), ready().catch(() => [])]); } catch (e) { if (me === turn) show(note(e.message)); return; } if (me !== turn) return;
     home = () => [
       !live.st?.hasKey && note(host ? 'ใส่ YouTube API key ในแท็บตั้งค่า เพื่อเปิดการค้นหา ระหว่างนี้วางลิงก์คลิปได้เลย' : 'ตอนนี้เพิ่มเพลงได้ด้วยการวางลิงก์คลิปจาก YouTube'),
-      d.picks.length > 0 && h('h2', {}, 'เข้ากับปาร์ตี้ตอนนี้'),
-      d.picks.length > 0 && h('ul', { class: 'rail' }, d.picks.map((s) => h('li', {}, (() => { const e = shot({ ...s, dur: 0 }), b = add(s); b.className = 'btn sm'; e.append(b); return e; })(), h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, s.why)))),
+      ...[['สำหรับคุณ', d.you || []], ['เข้ากับปาร์ตี้ตอนนี้', d.picks]].flatMap(([t, l]) => l.length ? [h('h2', {}, t),
+      h('ul', { class: 'rail' }, l.map((s) => h('li', {}, (() => { const e = shot({ ...s, dur: 0 }), b = add(s); b.className = 'btn sm'; e.append(b); return e; })(), h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, s.why))))] : []),
       rd.length > 0 && h('h2', {}, 'เลือกตามหมวด'),
       rd.length > 0 && cats(rd, (c) => category(c, rd)),
       d.hits.length > 0 && h('h2', {}, 'เพลงฮิตในไทย'), d.hits.length > 0 && h('ul', { class: 'hits' }, d.hits.map(hit))
@@ -326,41 +326,44 @@ export function searchView(root, { host, flyTo }) {
     show(home());
   }
   function results() {
-    const l = only === 'mix' ? last.mix : last.songs.filter((s) => !only || s.kara);
+    const LIVE = /แสดงสด|บันทึกสด|คอนเสิร์ต|concert|\blive\b/i, COVER = /\bcover|คัฟเวอร์|reaction/i, kind = { '': () => true, kara: (s) => s.kara, live: (s) => !s.kara && LIVE.test(s.title), orig: (s) => !s.kara && !LIVE.test(s.title) && !COVER.test(s.title) };
+    const n = (k) => last.songs.filter(kind[k]).length, l = only === 'mix' ? last.mix : last.songs.filter(kind[only]);
     show(h('div', { class: 'chips' }, last.name && h('button', { class: 'btn sm go', onclick: () => { last = null; drawHome(); }, 'aria-label': 'ปิด ' + last.name }, last.name, icon('x', 16)),
-      ...[['ทั้งหมด', false], !last.artist && ['คาราโอเกะ', true], last.mix.length > 0 && [`คลิปรวมเพลง ${last.mix.length}`, 'mix']].filter(Boolean).map(([t, v]) => h('button', { class: 'btn sm' + (only === v ? ' on' : ''), 'aria-pressed': String(only === v), onclick: () => { only = v; results(); } }, t))),
+      ...[['ทั้งหมด', ''], n('orig') > 0 && n('orig') < last.songs.length && ['ต้นฉบับ', 'orig'], !last.artist && ['คาราโอเกะ', 'kara'], n('live') > 0 && ['แสดงสด', 'live'], last.mix.length > 0 && [`คลิปรวมเพลง ${last.mix.length}`, 'mix']].filter(Boolean).map(([t, v]) => h('button', { class: 'btn sm' + (only === v ? ' on' : ''), 'aria-pressed': String(only === v), onclick: () => { only = v; results(); } }, t))),
+    last.local && note(last.local + ' ตอนนี้แสดงเพลงที่มีในเครื่อง เพิ่มเข้าคิวได้ตามปกติ'),
     l.length ? h('ul', { class: 'cards' }, l.map((s, i) => h('li', { class: 'card', style: `animation-delay:${Math.min(i, 8) * 60}ms` }, shot(s), h('div', { class: 'cap' }, h('div', {}, h('b', { class: 'two' }, s.title), h('div', { class: 'sub' }, s.chId ? h('button', { class: 'chan', 'aria-label': 'ดูเพลงทั้งหมดของ ' + s.channel, onclick: () => artist(s) }, s.channel) : s.channel, s.views ? ', ' + views(s.views) : '')), host && add(s, true), add(s)))))
-      : note(only ? 'ไม่มีคลิปคาราโอเกะในผลชุดนี้' : 'ไม่พบเพลงนี้ใน YouTube ลองพิมพ์ให้สั้นลง หรือวางลิงก์คลิป', only && h('button', { class: 'btn go', style: 'margin-top:14px', onclick: () => run(last.q + ' คาราโอเกะ') }, 'ค้นแบบคาราโอเกะ')),
-    l.length > 0 && h('p', { class: 'sub', style: 'text-align:center' }, 'ผลการค้นหาจาก YouTube'));
+      : note(only ? 'ไม่มีคลิปคาราโอเกะในผลชุดนี้' : 'ไม่พบเพลงนี้ใน YouTube ลองพิมพ์ให้สั้นลง หรือวางลิงก์คลิป', only && !last.local && h('button', { class: 'btn go', style: 'margin-top:14px', onclick: () => run(last.q + ' คาราโอเกะ') }, 'ค้นแบบคาราโอเกะ')),
+    l.length > 0 && !last.local && h('p', { class: 'sub', style: 'text-align:center' }, 'ผลการค้นหาจาก YouTube'));
   }
   // หมวดพร้อมใช้: สลับหมวดได้จากแถบบน เพลงขึ้นทันที
   function category(c, all) {
-    clearTimeout(timer); turn++; only = false; input.value = ''; last = { songs: c.songs, mix: [], q: c.q, name: c.name, cat: c.id }; (root.closest('section') || root).scrollTop = 0;
+    clearTimeout(timer); turn++; only = ''; input.value = ''; last = { songs: c.songs, mix: [], q: c.q, name: c.name, cat: c.id }; (root.closest('section') || root).scrollTop = 0;
     const bar = h('div', { class: 'chips' }, h('button', { class: 'btn sm', onclick: () => { last = null; drawHome(); }, 'aria-label': 'กลับไปหน้าค้นหา' }, icon('x', 16)), ...all.map((x) => h('button', { class: 'btn sm' + (x === c ? ' go' : ''), 'aria-pressed': String(x === c), onclick: () => category(x, all) }, x.name)));
     show(bar, h('div', { class: 'head' }, h('h2', {}, c.name), host && c.songs.length > 0 && h('button', { class: 'btn sm fix', onclick: () => act(api('/api/sets/do', { do: 'queue', id: c.id }).then((r) => toast(r.count ? `ใส่คิวแล้ว ${r.count} เพลง` : 'ทุกเพลงอยู่ในคิวแล้ว'))) }, 'ใส่คิวทั้งหมวด')),
       h('ul', { class: 'hits' }, c.songs.map(hit)), live.st?.hasKey && h('button', { class: 'btn', onclick: () => run(c.q, c.name) }, icon('search', 19), 'หาเพิ่มใน YouTube'));
     const on = bar.querySelector('.go'); bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 60;
   }
   async function run(q, name) {
-    q = q.trim(); if (!q) return; clearTimeout(timer); const me = ++turn; only = false; if (!name) input.value = q; input.blur();
+    q = q.trim(); if (!q) return; clearTimeout(timer); const me = ++turn; only = ''; if (!name) input.value = q; input.blur();
     show(h('div', { role: 'status', 'aria-label': 'กำลังค้นหาใน YouTube', class: 'cards' }, [0, 1, 2].map((i) => h('div', { class: 'ghost', style: `animation-delay:${i * .2}s` }, h('div', { class: 'shot' })))));
-    try { const r = await api('/api/search?q=' + encodeURIComponent(q)); if (me !== turn) return; last = { songs: r.songs, mix: r.mix || [], q, name }; results(); }
+    try { const r = await api('/api/search?q=' + encodeURIComponent(q)); if (me !== turn) return; last = { songs: r.songs, mix: r.mix || [], q, name, local: r.local }; results(); }
     catch (e) { if (me === turn) show(note(e.message, h('button', { class: 'btn', style: 'margin-top:14px', onclick: () => run(q, name) }, 'ลองอีกครั้ง'))); }
   }
   // เพลงทั้งหมดจากช่องของศิลปิน
   async function artist(s) {
-    clearTimeout(timer); const me = ++turn; only = false; input.blur(); (root.closest('section') || root).scrollTop = 0;
+    clearTimeout(timer); const me = ++turn; only = ''; input.blur(); (root.closest('section') || root).scrollTop = 0;
     show(h('div', { role: 'status', 'aria-label': 'กำลังดึงเพลงของ ' + s.channel, class: 'cards' }, [0, 1, 2].map((i) => h('div', { class: 'ghost', style: `animation-delay:${i * .2}s` }, h('div', { class: 'shot' })))));
     try { const r = await api('/api/artist?ch=' + encodeURIComponent(s.chId)); if (me !== turn) return; last = { songs: r.songs, mix: [], q: s.channel, name: 'เพลงของ ' + s.channel, artist: true }; results(); }
     catch (e) { if (me === turn) show(note(e.message, h('button', { class: 'btn', style: 'margin-top:14px', onclick: () => artist(s) }, 'ลองอีกครั้ง'))); }
   }
+  const put = (t) => { input.value = t; input.oninput(); };
   input.oninput = () => {
     clearTimeout(timer); const q = input.value.trim(); if (!q) { last = null; drawHome(); return; }
     if (/youtu\.?be/.test(q) && /[\w-]{11}/.test(q)) { timer = setTimeout(() => run(q), 250); return; }
     const me = ++turn, ask = (t) => h('button', { class: 'ask', onclick: () => run(t) }, icon('search', 20), h('span', { class: 'cut' }, t));
     const base = [ask(q), ask(q + ' คาราโอเกะ')]; if (!last?.typing) show(base);
     last = { typing: true };
-    timer = setTimeout(async () => { try { const r = await api('/api/suggest?q=' + encodeURIComponent(q)); if (me === turn) show(base, r.songs.length > 0 && h('h2', { style: 'margin-top:6px' }, 'มีในเครื่องแล้ว'), r.songs.length > 0 && h('ul', { class: 'hits' }, r.songs.map(hit))); } catch {} }, 180);
+    timer = setTimeout(async () => { try { const r = await api('/api/suggest?q=' + encodeURIComponent(q)); if (me === turn) show(r.fix && h('button', { class: 'ask fix2', onclick: () => put(r.fix) }, icon('search', 20), h('span', { class: 'cut' }, 'หมายถึง ', h('b', {}, r.fix), ' ใช่ไหม')), base, r.people.length > 0 && h('div', { class: 'chips' }, r.people.map((p) => h('button', { class: 'btn sm', 'data-who': p.name, onclick: () => put(p.name) }, `${p.name} ${p.n} เพลง`))), r.songs.length > 0 && h('h2', { style: 'margin-top:6px' }, 'มีในเครื่องแล้ว'), r.songs.length > 0 && h('ul', { class: 'hits' }, r.songs.map(hit))); } catch {} }, 180);
   };
   input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); run(input.value); } };
   let keyed;

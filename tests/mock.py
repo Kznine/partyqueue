@@ -21,6 +21,7 @@ def art(k):
     for y,a,ph,c in((236,26,0,p[2]),(282,18,1.6,p[3])): d.polygon([(x,y+a*math.sin(x/70+ph)) for x in range(0,641,8)]+[(640,360),(0,360)],fill=c)
     b=io.BytesIO();im.save(b,'JPEG',quality=90);return b.getvalue()
 N={'search':0}
+Q={'out':False}
 GH={'v':'','bad':''}
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
@@ -29,6 +30,8 @@ class H(BaseHTTPRequestHandler):
         def out(o,c=200,t='application/json'):
             b=o if isinstance(o,bytes) else json.dumps(o,ensure_ascii=False).encode();self.send_response(c);self.send_header('Content-Type',t);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
         if p.startswith('/api/') and self.headers.get('X-Goog-Api-Key')!='GOODKEY': return out({'error':{'message':'bad','errors':[{'reason':'badRequest'}],'details':[{'reason':'API_KEY_INVALID'}]}},400)
+        if p=='/quota': Q['out']='on' in q;return out(Q)
+        if p=='/api/search' and Q['out']: return out({'error':{'message':'quota','errors':[{'reason':'quotaExceeded'}]}},403)
         if p=='/api/search':
             N['search']+=1;N['q']=q['q'];w=[x for x in q['q'].lower().split() if x[0]!='-' and x not in('เพลงไทย','ฮิต','official','mv','เพลงลูกทุ่ง','หมอลำ')]
             l=[k for k,x in V.items() if all(a in (x['t']+x['c']).lower() for a in w)] or ([] if 'zzz' in q['q'] else list(V))

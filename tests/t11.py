@@ -41,8 +41,8 @@ try:
     p.click('#v-list .hit:nth-child(3) .lyr');p.wait_for_timeout(1500);ok('กดป้ายแล้วไปหน้าใส่เนื้อของเพลงนั้น',p.is_visible('#own') and ST()['now']['vid']==n[0]['songs'][2]['vid'])
     p.click('#nav [data-k=home]');p.click('#v-home [data-cat=r-kara]');p.wait_for_timeout(700);ok('หมวดคาราโอเกะไม่ต้องหาเนื้อ',not p.is_visible('#v-list .prep'))
     p.click('#nav [data-k=sets]');p.wait_for_timeout(700);shot(p,'library');ok('คลังเพลงมีหมวดและเพลย์ลิสต์ของคุณ',p.locator('#v-sets [data-cat]').count()==7 and p.locator('#sets .tile').count()==1)
-    p.fill('#sfind','เบิร์ด');p.wait_for_timeout(300);v=p.locator('#found .hit').count();ok('ค้นชื่อศิลปินเจอข้ามหมวด',v>10 and not p.is_visible('#rcat') and not p.is_visible('#sets'));shot(p,'search')
-    p.fill('#sfind','คาราโอเกะ loso');p.wait_for_timeout(300);ok('ค้นหมวดพร้อมศิลปิน',p.locator('#found .hit').count()==2)
+    p.fill('#sfind','เบิร์ด');p.wait_for_timeout(700);v=p.locator('#found .hit').count();ok('ค้นชื่อศิลปินเจอข้ามหมวด',v>10 and not p.is_visible('#rcat') and not p.is_visible('#sets'));shot(p,'search')
+    p.fill('#sfind','คาราโอเกะ loso');p.wait_for_timeout(700);ok('ค้นหมวดพร้อมศิลปิน',p.locator('#found .hit').count()==2)
     a0=len(ST()['queue']);p.click('#found .hit [aria-label^="เพิ่มเข้าคิว"]');p.wait_for_timeout(700);ok('เพิ่มจากผลค้นหา',len(ST()['queue'])==a0+1);p.fill('#sfind','');p.wait_for_timeout(200);ok('ล้างคำค้นแล้วกลับมาเหมือนเดิม',p.is_visible('#rcat') and p.is_visible('#sets'))
     # มือถือแขก
     G=b.new_context(viewport={'width':390,'height':844},locale='th-TH',is_mobile=True,has_touch=True);g=G.new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.goto(L+'/');g.wait_for_timeout(900)
