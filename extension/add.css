@@ -19,3 +19,7 @@ html.kqdock ytd-app,html.kqdock ytd-app #masthead-container{width:calc(100vw - v
 #kqtab{all:initial;position:fixed;right:0;top:50%;z-index:2147482000;padding:16px 10px;border-radius:16px 0 0 16px;background:linear-gradient(120deg,#D92565,#8F2BD9);color:#fff;font:600 16px/1.2 "Leelawadee UI","Segoe UI",sans-serif;writing-mode:vertical-rl;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 #kqtab[hidden]{display:none}
 #kqtab:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+/* YouTube จัดหน้าดูคลิปตามความกว้างจอทั้งจอ จึงต้องยอมให้ตัวเล่นเล็กลงพอให้รายการข้าง ๆ ไม่มุดใต้แถบคิว */
+html.kqdock ytd-watch-flexy{--ytd-watch-flexy-min-player-height:200px!important;--ytd-watch-flexy-min-player-width:355px!important}
+html.kqdock ytd-watch-flexy[is-two-columns_] #primary.ytd-watch-flexy{min-width:0!important}
+html.kqdock ytd-watch-flexy[is-two-columns_] #secondary.ytd-watch-flexy{width:300px!important;min-width:300px!important}

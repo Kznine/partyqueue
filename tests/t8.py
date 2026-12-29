@@ -24,6 +24,7 @@ try:
     man=json.load(open(X+'/manifest.json'));new=man['version']
     run=lambda:subprocess.Popen(['/tmp/inst/kq'],env=E,stdout=lg,stderr=lg)
     if not REAL: a.terminate();a.wait();json.dump(dict(man,version='1.1.9'),open(X+'/manifest.json','w')) # Chrome เปิดอยู่ก่อนพร้อมส่วนขยายรุ่นเก่า
+    os.makedirs('/tmp/prof/Default');json.dump({'extensions':{'ui':{'developer_mode':True}}},open('/tmp/prof/Default/Preferences','w')) # เครื่องจริงต้องเปิดโหมดนี้จึงติดตั้งได้
     c=pw.chromium.launch_persistent_context('/tmp/prof',channel='chromium',headless=True,args=['--no-proxy-server','--no-sandbox','--disable-extensions-except='+X,'--load-extension='+X],viewport={'width':1440,'height':860},locale='th-TH')
     if not c.service_workers: c.wait_for_event('serviceworker')
     if not REAL: c.new_page().wait_for_timeout(1500);a=run();time.sleep(1.2)
@@ -38,18 +39,19 @@ try:
                 if f and f.query_selector('#app.dock:not([hidden])'): return f
             except Exception: pass
             y.wait_for_timeout(200)
-    G="()=>{const r=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.width)]};return {w:innerWidth,app:r('ytd-app'),head:r('#masthead-container'),dock:r('#kqdock'),player:r('#movie_player'),cls:document.documentElement.classList.contains('kqdock'),u:location.pathname}}"
+    G="()=>{const r=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.width)]};return {w:innerWidth,app:r('ytd-app'),head:r('#masthead-container'),dock:r('#kqdock'),player:r('#movie_player'),side:r('#secondary'),cls:document.documentElement.classList.contains('kqdock'),u:location.pathname}}"
     over=lambda f:f.evaluate("[...document.querySelectorAll('button,.btn,input,h2,b')].filter(e=>e.offsetParent&&(r=>r.width&&(r.right>innerWidth+1||r.left<-1))(e.getBoundingClientRect())).filter(e=>!e.closest('.rail,.pane')).map(e=>e.outerHTML.slice(0,90))")
     if REAL:
         y.goto('https://www.youtube.com/?kq=1',wait_until='domcontentloaded');f=frame();ok('แถบคิวต่อโปรแกรมได้ในหน้า YouTube จริง',bool(f));print(y.evaluate(G),errs[:3]);shot(y,'home')
         y.goto('https://www.youtube.com/results?search_query=karaoke',wait_until='domcontentloaded');f=frame();y.wait_for_timeout(6000);g=y.evaluate(G);print(g);ok('เปลี่ยนหน้าแล้วแถบยังอยู่ และไม่ทับ YouTube',bool(f) and g['head'][1]<=g['dock'][0] and g['app'][1]<=g['dock'][0])
+        y.mouse.move(500,400);y.mouse.wheel(0,700);y.wait_for_timeout(2500)
         for k in range(6):
             p=y.evaluate("k=>{const b=[...document.querySelectorAll('a>.kqadd')].map(b=>[b.getBoundingClientRect(),b.dataset.v]).filter(([r])=>r.width&&r.top>70&&r.top<innerHeight-40)[k];return b&&[b[0].left+18,b[0].top+18,b[1]]}",k)
             if not p: break
-            y.mouse.click(p[0],p[1]);y.wait_for_timeout(1600)
+            y.mouse.click(p[0],p[1]);y.wait_for_timeout(1600);print('say',p[2],y.evaluate("document.querySelector('#kqsay')?.textContent"))
             if len(Q())>=2: break
         q=Q();print(q);ok('กด + แล้วขึ้นในแถบขวา',len(q)>0 and f.inner_text('#title')!='ยังไม่มีเพลงเล่นอยู่');y.wait_for_timeout(3500);shot(y,'search')
-        t=y.locator('ytd-video-renderer a#video-title').first;t.click();y.wait_for_timeout(7000);g=y.evaluate(G);print(g);ok('เปิดคลิปในหน้าต่างเดิม แถบยังอยู่ ตัวเล่นไม่โดนทับ',g['u']=='/watch' and g['cls'] and g['player'][1]<=g['dock'][0]+1 and frame(5) is not None);shot(y,'watch')
+        y.mouse.wheel(0,-3000);y.wait_for_timeout(500);t=y.locator('ytd-video-renderer a#video-title').first;t.click();y.wait_for_timeout(7000);g=y.evaluate(G);print(g);ok('เปิดคลิปในหน้าต่างเดิม แถบยังอยู่ ตัวเล่นไม่โดนทับ',g['u']=='/watch' and g['cls'] and g['player'][1]<=g['dock'][0]+1 and g['side'][1]<=g['dock'][0]+1 and frame(5) is not None);shot(y,'watch')
         f=frame(5);f.click('#dtop .btn:last-child');y.wait_for_timeout(1500);g=y.evaluate(G);print(g);ok('ซ่อนคิวแล้ว YouTube เต็มจอ',not g['cls'] and g['app'][1]>1400)
         y.click('#kqtab');y.wait_for_timeout(800);ok('แสดงคิวกลับ',y.evaluate(G)['cls'])
         z=c.new_page();z.goto('https://www.youtube.com/results?search_query=x',wait_until='domcontentloaded');z.wait_for_timeout(2500);ok('แท็บ YouTube ปกติไม่เปลี่ยน',z.locator('#kqdock').count()==0)
