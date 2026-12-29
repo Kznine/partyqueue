@@ -254,7 +254,7 @@ export function lyricRoll(box, at = .5, tap = null) {
   const paint = (r) => { r.s.style.opacity = ((r.near ? .82 : .3) * (1 - r.k) + r.k).toFixed(3); r.g.style.opacity = r.k.toFixed(3); r.e.style.transform = `scale(${((soft ? .92 : .8) * (1 - r.k) + r.k).toFixed(4)})`; };
   return {
     set(c) {
-      const k = JSON.stringify(c?.lines || []) + !!c?.est; if (k === key) return; soft = !!c?.est; box.classList.toggle('est', soft && !!tap); key = k; L = c?.lines || []; cur = -1; // เนื้อเดิมไม่ต้องวาดใหม่
+      const k = JSON.stringify(c?.lines || []) + !!c?.est; if (k === key) return; soft = !!c?.est; box.classList.toggle('est', soft && !!tap); box.classList.toggle('soft', soft); key = k; L = c?.lines || []; cur = -1; // เนื้อเดิมไม่ต้องวาดใหม่
       rows = L.map((l) => { const g = h('i', { 'aria-hidden': 'true', 'data-t': l.text }), s = h('span', {}, l.text); return { e: h('p', { class: 'd', onclick: soft && tap && (() => tap(l)) }, g, s), s, g, k: 0, w: 0, mid: 0 }; }); roll.replaceChildren(...rows.map((r) => r.e)); rows.forEach(paint); measure();
     },
     draw(p) {
