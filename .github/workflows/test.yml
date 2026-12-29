@@ -9,7 +9,7 @@ jobs:
   browser: # ชุดทดสอบเบราว์เซอร์เดิม แยกเครื่องกันจึงรันพร้อมกันได้
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env: { SHOW: "${{ matrix.t == 't8' && '1' || '' }}" }
+    env: { SHOW: "" } # ใส่ 1 เพื่อพิมพ์รูปหน้าจอของ t8 ลง log
     strategy:
       fail-fast: false
       matrix: { t: [t, t2, t3, t4, t5, t6, t7, t8] }
