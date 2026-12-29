@@ -679,7 +679,12 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("POST /api/update", a.update)
 	m.HandleFunc("GET /events", a.events)
 	m.HandleFunc("GET /api/poll", a.poll)
-	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, a.pubID) })
+	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") == extOrigin { // ช่วงที่ส่วนขยายกำลังโหลดตัวเองใหม่ Chrome ยังไม่คืนสิทธิ์ให้
+			w.Header().Set("Access-Control-Allow-Origin", extOrigin)
+		}
+		_, _ = io.WriteString(w, a.pubID)
+	})
 	m.HandleFunc("GET /cover/{vid}", a.yt.cover)
 
 	m.HandleFunc("/api/me", a.api(anyone, "GET", func(c *ctx) (any, error) {
