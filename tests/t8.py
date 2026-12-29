@@ -69,6 +69,10 @@ try:
         ok('ลำดับในแถบตรงตามแบบ',f.evaluate("['#dtop','#me','#line','#keys','#right','#q'].map(s=>document.querySelector(s).getBoundingClientRect().top).every((t,i,a)=>!i||t>a[i-1])"));ok('แถบไม่ล้น '+str(over(f)[:2]),not over(f))
         f.click('#keys .go');y.wait_for_timeout(500);ok('ปุ่มหยุดในแถบ',not ST()['playing']);f.click('#keys .go');y.wait_for_timeout(300);shot(y,'mock')
         for k in('find','set','q'): f.click(f'[data-k={k}]');y.wait_for_timeout(700);ok(f'หน้า {k} ในแถบไม่ล้น '+str(over(f)[:2]),not over(f))
+        for _ in range(60):
+            if f.is_visible('#warn'): break
+            y.wait_for_timeout(200)
+        ok('คำเตือนจอทีวีไม่ทับปุ่ม',f.is_visible('#warn') and f.evaluate("document.querySelector('#warn').getBoundingClientRect().top>=document.querySelector('#dtop').getBoundingClientRect().bottom&&document.querySelector('#warn').getBoundingClientRect().bottom<=document.querySelector('#bar').getBoundingClientRect().top"));shot(y,'warn')
         f.click('#dtop .btn:last-child');y.wait_for_timeout(400);g=y.evaluate(G);ok('ซ่อนคิว',not g['cls'] and g['app'][1]>1400 and y.is_visible('#kqtab'));y.reload();y.wait_for_timeout(1200);ok('รีเฟรชแล้วยังจำว่าซ่อน',y.is_visible('#kqtab'));y.click('#kqtab');y.wait_for_timeout(500);ok('แสดงกลับ',y.evaluate(G)['cls'])
         y.set_viewport_size({'width':1000,'height':640});y.wait_for_timeout(600);f=frame();ok('จอเล็กไม่ล้น '+str(over(f)[:2]),y.evaluate(G)['dock'][2]==320 and not over(f));shot(y,'small')
         z=c.new_page();z.goto('https://www.youtube.com/results');z.wait_for_timeout(900);ok('แท็บ YouTube ปกติไม่เปลี่ยน',z.locator('#kqdock').count()==0 and z.locator('#a0>.kqadd').count()==1)

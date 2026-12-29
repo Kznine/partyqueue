@@ -94,7 +94,8 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 #line{grid-column:1/3;gap:8px;font-size:14px}#right{grid-column:1/3;justify-content:space-between}#sws{flex:1;justify-content:space-between}.tg{min-width:0;flex:1;font-size:12px;height:50px}#vbox{width:84px;margin-left:4px}#newv{bottom:270px}#alts{right:12px;bottom:264px}}
 /* แถบขวาในหน้าต่างเดียวกับ YouTube: เพลงที่เล่นอยู่บน คิวอยู่ล่าง */
 #dtop{display:none}
-#app.dock,#app.dock:has(#clip:not([hidden])){grid-template:"dtop" auto "bar" auto "clip" auto "view" minmax(0,1fr) "nav" auto/minmax(0,1fr)}
+#app.dock,#app.dock:has(#clip:not([hidden])){grid-template:"dtop" auto "warn" auto "bar" auto "clip" auto "view" minmax(0,1fr) "nav" auto/minmax(0,1fr);row-gap:0}
+.dock #dtop,.dock #warn,.dock #bar,.dock #clip,.dock #pages,.dock #q{margin-bottom:9px}.dock #warn{grid-area:warn;position:static;transform:none;width:auto;flex-direction:column;align-items:stretch;gap:8px;padding:14px;border-radius:24px}
 .dock #dtop{grid-area:dtop;display:flex;align-items:center;gap:6px;padding-left:8px;font-size:18px}#dtop b{flex:1;font-weight:500}#dtop .btn{min-height:44px;padding:0 14px;font-size:15px}
 .dock #bar{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}.dock #art{width:96px;height:60px}.dock #title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
 .dock #line{grid-column:auto;order:1}.dock #keys{order:2;justify-content:center;gap:16px}.dock #right{grid-column:auto;order:3}.dock #alts,.dock #newv{bottom:88px}
