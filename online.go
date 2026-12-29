@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -127,6 +128,7 @@ func (a *App) selfUpdate(first time.Duration) (bool, error) {
 	if v == "" {
 		return false, nil
 	}
+	fmt.Printf("\n  กำลังดาวน์โหลดรุ่น %s\n", v)
 	ctx, stop := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer stop()
 	b, err := ghFetch(ctx, l, assetName)
@@ -180,7 +182,7 @@ func (a *App) tunnelBinary() (string, error) {
 	}
 	if err == nil {
 		if err = os.WriteFile(p+".new", b, 0o755); err == nil {
-			err = os.Rename(p+".new", p)
+			err = rename(p+".new", p)
 		}
 	}
 	if err != nil && statErr == nil {
@@ -197,17 +199,20 @@ func (a *App) publicOn() bool {
 
 // tunnel เปิดลิงก์ไว้ตลอดที่สวิตช์เปิดอยู่ หลุดแล้วต่อใหม่เอง
 func (a *App) tunnel() {
-	wait := 5 * time.Second
+	wait, alt := 5*time.Second, false
 	for {
 		if !a.publicOn() {
 			a.setPub("", "")
 			<-a.pubKick
+			alt = false
 			wait = 5 * time.Second
 			continue
 		}
 		a.setPub("starting", "")
-		if a.runTunnel() {
+		if a.runTunnel(alt) {
 			wait = 5 * time.Second
+		} else {
+			alt = !alt // Wi-Fi บางที่กัน UDP สลับไปลองทาง TCP
 		}
 		if !a.publicOn() {
 			continue
@@ -221,7 +226,7 @@ func (a *App) tunnel() {
 	}
 }
 
-func (a *App) runTunnel() bool {
+func (a *App) runTunnel(tcp bool) bool {
 	bin, err := a.tunnelBinary()
 	if err != nil {
 		log.Println("ลิงก์สาธารณะ:", err)
@@ -231,7 +236,11 @@ func (a *App) runTunnel() bool {
 	_ = os.WriteFile(cfg, nil, 0o600)
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	c := exec.CommandContext(ctx, bin, "tunnel", "--no-autoupdate", "--config", cfg, "--url", fmt.Sprintf("http://127.0.0.1:%d", a.port))
+	args := []string{"tunnel", "--no-autoupdate", "--config", cfg}
+	if tcp {
+		args = append(args, "--protocol", "http2")
+	}
+	c := exec.CommandContext(ctx, bin, append(args, "--url", fmt.Sprintf("http://127.0.0.1:%d", a.port))...)
 	out, err := c.StderrPipe()
 	if err != nil {
 		return false
@@ -288,12 +297,29 @@ func (a *App) reachable(ctx context.Context, u string) bool {
 	if os.Getenv("KQ_TUNNEL") != "" {
 		return true
 	}
-	h := http.Client{Timeout: 6 * time.Second}
-	for range 15 {
+	host := strings.TrimPrefix(u, "https://")
+	h := http.Client{Timeout: 6 * time.Second, Transport: &http.Transport{
+		Proxy:             http.ProxyFromEnvironment,
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			var d net.Dialer
+			if x, port, err := net.SplitHostPort(addr); err == nil && x == host {
+				if ip := lookupIP(ctx, host); ip != "" {
+					addr = net.JoinHostPort(ip, port)
+				}
+			}
+			return d.DialContext(ctx, network, addr)
+		},
+	}}
+	// ชื่อลิงก์เพิ่งเกิด ถ้าถามเครื่องเร็วไป Windows หรือเราเตอร์จะจำว่า "ไม่มี" ไว้หลายนาที จึงถาม Cloudflare ตรงก่อน
+	for i := range 15 {
 		select {
 		case <-ctx.Done():
 			return false
 		case <-time.After(3 * time.Second):
+		}
+		if i < 5 && lookupIP(ctx, host) == "" {
+			continue
 		}
 		if res, err := h.Get(u + "/healthz"); err == nil {
 			b, _ := io.ReadAll(io.LimitReader(res.Body, 100))
@@ -304,6 +330,39 @@ func (a *App) reachable(ctx context.Context, u string) bool {
 		}
 	}
 	return false
+}
+
+var dohURL = "https://cloudflare-dns.com/dns-query"
+
+// lookupIP ถามที่อยู่ของลิงก์จาก Cloudflare โดยไม่ผ่าน DNS ของเครื่อง คืนค่าว่างถ้ายังไม่มี
+func lookupIP(ctx context.Context, host string) string {
+	ctx, stop := context.WithTimeout(ctx, 4*time.Second)
+	defer stop()
+	req, err := http.NewRequestWithContext(ctx, "GET", dohURL+"?type=A&name="+host, nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("Accept", "application/dns-json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+	var r struct {
+		Answer []struct {
+			Type int    `json:"type"`
+			Data string `json:"data"`
+		}
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&r) != nil {
+		return ""
+	}
+	for _, x := range r.Answer {
+		if x.Type == 1 && net.ParseIP(x.Data) != nil {
+			return x.Data
+		}
+	}
+	return ""
 }
 
 func (a *App) setPublic(on bool) {

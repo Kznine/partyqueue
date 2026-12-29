@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const version = "1.5"
+const version = "1.6"
 
 // update รับไฟล์ PartyQueue.zip รุ่นใหม่จากหน้าควบคุมบนเครื่องหลักเท่านั้น
 // เครื่องอื่นในวง Wi-Fi ทำไม่ได้ แม้รู้รหัส เพราะเป็นการเปลี่ยนตัวโปรแกรม
@@ -96,11 +96,11 @@ func (a *App) install(b []byte) (string, error) {
 	}
 	old := exe + ".old"
 	_ = os.Remove(old)
-	if err := os.Rename(exe, old); err != nil {
+	if err := rename(exe, old); err != nil {
 		return "", fmt.Errorf("เปลี่ยนไฟล์โปรแกรมไม่ได้: %w", err)
 	}
-	if err := os.Rename(next, exe); err != nil {
-		_ = os.Rename(old, exe)
+	if err := rename(next, exe); err != nil {
+		_ = rename(old, exe)
 		return "", fmt.Errorf("เปลี่ยนไฟล์โปรแกรมไม่ได้: %w", err)
 	}
 	a.exe = exe

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"io/fs"
 	"math/rand/v2"
@@ -38,8 +39,12 @@ func ownPage(r *http.Request) bool {
 func (a *App) extDir() string {
 	if exe, err := os.Executable(); err == nil {
 		d := filepath.Join(filepath.Dir(exe), "PartyQueue-Chrome")
-		if os.MkdirAll(d, 0o755) == nil && os.WriteFile(filepath.Join(d, "manifest.json"), nil, 0o644) == nil {
-			return d
+		if os.MkdirAll(d, 0o755) == nil {
+			if f, err := os.CreateTemp(d, "kq"); err == nil { // ลองเขียนไฟล์อื่น ไม่แตะไฟล์ที่ Chrome อ่านอยู่
+				f.Close()
+				_ = os.Remove(f.Name())
+				return d
+			}
 		}
 	}
 	return filepath.Join(a.dir, "PartyQueue-Chrome")
@@ -52,7 +57,11 @@ func (a *App) writeExt() {
 	l, _ := fs.ReadDir(extFS, "extension")
 	for _, f := range l {
 		if b, err := extFS.ReadFile("extension/" + f.Name()); err == nil {
-			_ = os.WriteFile(filepath.Join(d, f.Name()), b, 0o644)
+			p := filepath.Join(d, f.Name())
+			if old, err := os.ReadFile(p); err == nil && bytes.Equal(old, b) {
+				continue // ไม่เปลี่ยนก็ไม่เขียนทับ Chrome ที่เปิดพร้อมกันจะไม่เจอไฟล์ว่าง
+			}
+			_ = os.WriteFile(p, b, 0o644)
 		}
 	}
 	a.mu.Lock()

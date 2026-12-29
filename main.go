@@ -190,7 +190,18 @@ func writeJSON(path string, v any) error {
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	return rename(tmp, path)
+}
+
+// rename ลองซ้ำสั้น ๆ เพราะบน Windows โปรแกรมกันไวรัสอาจจับไฟล์ที่เพิ่งเขียนไว้ชั่วครู่
+func rename(from, to string) (err error) {
+	for i := range 12 {
+		if err = os.Rename(from, to); err == nil || runtime.GOOS != "windows" || os.IsNotExist(err) {
+			return err
+		}
+		time.Sleep(time.Duration(i+1) * 40 * time.Millisecond)
+	}
+	return err
 }
 
 type saved struct {
@@ -1255,11 +1266,12 @@ func alreadyRunning() bool {
 }
 
 func main() {
-	setupConsole()
+	// ต้องตอบก่อนยุ่งกับหน้าต่างดำ ไม่งั้นคำตอบไม่ถึงตัวติดตั้ง เมื่ออัปเดตซ้ำในรอบเดียวกัน
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println("PartyQueue " + version)
 		return
 	}
+	setupConsole()
 	go cleanOld()
 	// Windows บางเครื่องตั้งชนิดไฟล์ .js ผิด ทำให้หน้าเว็บไม่ทำงาน
 	for ext, t := range map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2"} {

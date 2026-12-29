@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { t: [t, t2, t3, t4, t5] }
+      matrix: { t: [t, t2, t3, t4, t5, t6] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
