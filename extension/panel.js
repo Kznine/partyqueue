@@ -1,6 +1,6 @@
 // แถบข้าง: แสดงหน้าควบคุมของโปรแกรม และบอกโปรแกรมว่าตอนนี้เปิดคลิปไหนอยู่
 const HOME = 'http://localhost:8080', YT = 'https://www.youtube.com';
-const VER = chrome.runtime?.getManifest?.().version || ''; // ว่างได้ถ้าส่วนขยายกำลังโหลดตัวเองใหม่พอดี
+const VER = chrome.runtime?.getManifest?.().version || '0'; // ว่างได้ถ้าส่วนขยายกำลังโหลดตัวเองใหม่พอดี
 const DOCK = new URLSearchParams(location.search).get('dock') === '1'; // อยู่ในหน้าต่างเดียวกับ YouTube
 let frame = null, last = '';
 const idOf = (url) => { try { const u = new URL(url); if (!/(^|\.)youtube\.com$/.test(u.hostname)) return ''; const v = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/) || [])[1] || ''; return /^[\w-]{11}$/.test(v) ? v : ''; } catch { return ''; } };

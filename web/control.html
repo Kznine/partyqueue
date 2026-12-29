@@ -156,7 +156,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 <script type="module">
 import { $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still } from '/assets/app.js';
 const PANEL = new URLSearchParams(location.search).get('panel') === '1', DOCK = PANEL && new URLSearchParams(location.search).get('dock') === '1', bg = backdrop(), mode = ownMode(), FULL = DOCK || new URLSearchParams(location.search).get('app') === '1', slim = FULL ? { matches: false } : matchMedia('(max-width:1180px)');
-setTimeout(() => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 700); }, PANEL || still() ? 120 : 850);
+setTimeout(() => { $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); }, PANEL || still() ? 120 : 850);
 await hostOnly('หน้าควบคุม');
 if (DOCK && !new URLSearchParams(location.search).get('v')) { // ส่วนขยายรุ่นเก่าให้ที่แค่แถบแคบ ปกติโหลดตัวเองใหม่ใน 1-2 วินาที
   const box = h('div', { class: 'note', id: 'stale', style: 'margin:24px 16px;display:grid;gap:12px;text-align:start' }, h('h2', {}, 'กำลังอัปเดตส่วนขยาย')); document.body.append(box); $('#splash')?.remove(); await new Promise((r) => setTimeout(r, 7000));
