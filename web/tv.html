@@ -53,6 +53,7 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 .mini{overflow:hidden;background:#000}.mini #stage{position:fixed;inset:0;height:100%;min-height:0;padding:0;display:block}.mini aside,.mini #info,.mini #words,.mini #dock,.mini #glow,.mini #idle,.mini #start,.mini #wipe,.mini #say,.mini .bg{display:none!important}
 .mini main,.mini #top,.mini #video{display:block!important;position:absolute;inset:0;width:100%!important;height:100%!important}.mini #screen{border-radius:0}
 @media(max-width:1000px){#stage{height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr)}#top{flex-wrap:wrap}#words{min-height:260px}#dock{flex-wrap:wrap}#idle{position:static;min-height:100dvh;flex-direction:column}}
+:root[data-fest=ny] #start{background:linear-gradient(135deg,#FFF0CF,#FFE1D6 48%,#F6DCEB)}:root[data-fest=ny][data-mode=dark] #start{background:linear-gradient(135deg,#0B1236,#1B1040 52%,#3A0C22)}
 </style>
 </head>
 <body>
@@ -81,7 +82,7 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 <script type="module">
 import { $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, nye, festOn, sw, ctl, still, toast } from '/assets/app.js';
 const MINI = new URLSearchParams(location.search).get('mini') === '1'; document.body.classList.toggle('mini', MINI);
-live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#scan').after(nye()); $('#idle>div').append(nye(true)); } await hostOnly('จอทีวี');
+live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#scan').after(nye()); $('#idle>div').append(nye(true)); $('#why').before(nye()); } await hostOnly('จอทีวี');
 const id = (MINI ? 'mini-' : '') + Math.random().toString(36).slice(2, 12);
 let st = null, on = false, player = null, ready = false, key = '', vid = '', quietUntil = 0, busy = false, resume = 0;
 let ly = { status: 'none' }, lc = null, lyKey = '', shown = -1, level = 0;

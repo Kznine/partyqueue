@@ -85,7 +85,7 @@ function fireworks() {
     for (let i = 0; i < n; i++) { const x = (i + .5) * W / n, on = .45 + .55 * Math.abs(Math.sin(t / 900 + i * 1.7)); g.fillStyle = C[i % C.length]; g.globalAlpha = on * .28; g.beginPath(); g.arc(x, y(x) + 7, 12, 0, 7); g.fill(); g.globalAlpha = on; g.beginPath(); g.arc(x, y(x) + 7, 4.5, 0, 7); g.fill(); }
   }
   function draw(t) {
-    const dt = Math.min(.05, (t - last) / 1000); last = t; g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, W, H);
+    const dt = Math.min(.12, (t - last) / 1000); last = t; g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, W, H);
     for (const d of dust) { d.y -= d.v * dt * 3; if (d.y < 0) { d.y = 1; d.x = Math.random(); } g.globalAlpha = .25 + .5 * Math.abs(Math.sin(t / 1300 + d.s)); g.fillStyle = '#FFD166'; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); }
     if (!still()) {
       if (t > next && P.length < 900) { R.push({ x: W * (.08 + Math.random() * .84), y: H, to: H * (.1 + Math.random() * .4) }); next = t + (many ? 260 : 3800 + Math.random() * 3500); }

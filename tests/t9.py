@@ -11,7 +11,7 @@ def shot(p,n):
     if os.environ.get('SHOW'):
         from PIL import Image
         im=Image.open(io.BytesIO(b)).convert('RGB');im.thumbnail((1100,900));o=io.BytesIO();im.save(o,'JPEG',quality=60);open('/tmp/shots.txt','a').write(f'SHOT {n} {base64.b64encode(o.getvalue()).decode()}\n')
-NOV=datetime.datetime(2026,11,10,20,0,0);NYE=datetime.datetime(2026,12,29,20,0,0);END=datetime.datetime(2026,12,31,23,59,44);JAN=datetime.datetime(2027,1,3,12,0,0)
+NOV=datetime.datetime(2026,11,10,20,0,0);NYE=datetime.datetime(2026,12,29,20,0,0);END=datetime.datetime(2026,12,31,23,59,34);JAN=datetime.datetime(2027,1,3,12,0,0)
 try:
   with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--no-proxy-server','--no-sandbox']);errs=[]
@@ -23,7 +23,7 @@ try:
     p=page(1440,860,NOV,'/control?app=1');ok('นอกช่วงปีใหม่ธีมไม่เปิดเอง',fest(p)=='' and N(p)==[] and p.locator('.sky').count()==0);p.click('#qtabs [data-t=s]');p.click('#qset .sw:has-text("ธีมปีใหม่")');p.wait_for_timeout(500);ok('เปิดเองได้จากสวิตช์',fest(p)=='ny' and p.locator('.sky').count()==1 and N(p)==[]);p.click('#qset .sw:has-text("ธีมปีใหม่")');p.wait_for_timeout(500);ok('ปิดแล้วกลับเป็นธีมเดิม',fest(p)=='' and p.locator('.sky').count()==0)
     q=page(1440,860,NYE,'/control?app=1');ok('ตั้งปิดไว้แล้วไม่เปิดเอง',fest(q)=='');q.click('#qtabs [data-t=s]');q.click('#qset .sw:has-text("ธีมปีใหม่")');q.click('#qtabs [data-t=q]');q.wait_for_timeout(600);print(N(q));ok('แอปนับถอยหลัง',fest(q)=='ny' and any('2570' in x and '2 วัน' in x for x in N(q)));p.close()
     P(q,'/api/add',{'vid':'demoSong000'});P(q,'/api/add',{'vid':'demoSong001'});P(q,'/api/add',{'vid':'demoSong002'});q.wait_for_timeout(5500);shot(q,'app');q.click('#nav .foot button:last-child');q.wait_for_timeout(1200);shot(q,'app2')
-    tv=page(1600,900,END,'/tv');shot(tv,'start');tv.click('#begin');tv.wait_for_timeout(5500);t=N(tv);print(t);ok('ทีวีนับถอยหลัง',len(t)==1);shot(tv,'tv')
+    tv=page(1600,900,END,'/tv');shot(tv,'start');tv.click('#begin');tv.wait_for_timeout(5500);t=N(tv);print(t);ok('ทีวีนับถอยหลัง',len(t)==1 and 'นับถอยหลัง' in t[0]);shot(tv,'tv')
     box=tv.evaluate("(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(),v=r('#screen'),n=[...document.querySelectorAll('.nye')].find(e=>e.offsetParent).getBoundingClientRect();return n.left>=v.right||n.top>=v.bottom})()");ok('กล่องนับถอยหลังไม่ทับวิดีโอ',box)
     for _ in range(40):
         if any('พร้อมกัน' in x for x in N(tv)): break
@@ -32,7 +32,8 @@ try:
     for _ in range(50):
         if any('สวัสดีปีใหม่' in x for x in N(tv)): break
         tv.wait_for_timeout(300)
-    ok('เที่ยงคืนขึ้นคำอวยพร เพลงไม่สะดุด',any('สวัสดีปีใหม่' in x and '2570' in x for x in N(tv)) and tv.evaluate('__p.s')==1);tv.wait_for_timeout(3500);shot(tv,'midnight')
+    ok('เที่ยงคืนขึ้นคำอวยพร เพลงไม่สะดุด',any('สวัสดีปีใหม่' in x and '2570' in x for x in N(tv)) and tv.evaluate('__p.s')==1);tv.wait_for_timeout(5000);shot(tv,'midnight');tv.wait_for_timeout(2500);shot(tv,'midnight2')
+    ok('พลุแตกตอนเที่ยงคืน',tv.evaluate("(()=>{const c=document.querySelector('.sky'),d=c.getContext('2d').getImageData(0,40,c.width,c.height-40).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>60;return n})()")>800)
     ok('ไม่ล้นจอ',tv.evaluate("document.querySelector('aside').scrollWidth<=document.querySelector('aside').clientWidth+1&&document.documentElement.scrollWidth<=innerWidth"))
     fps=tv.evaluate("new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>2000?r(n/2):requestAnimationFrame(f)};f()})");print('fps',fps)
     g=page(390,844,JAN,'/');shot(g,'join');g.fill('#name','มายด์');g.click('#join .btn.go');g.wait_for_timeout(1500);print(N(g));ok('มือถือแขกได้ธีมด้วย',fest(g)=='ny' and any('สวัสดีปีใหม่' in x and '2570' in x for x in N(g)));shot(g,'phone')
