@@ -14,7 +14,7 @@ async function tell(force) {
 async function check() {
   let up = false; try { up = (await fetch(HOME + '/healthz', { signal: AbortSignal.timeout(2500) })).ok; } catch {}
   document.getElementById('off').hidden = up;
-  if (up && !frame) { frame = document.createElement('iframe'); frame.allow = 'autoplay; fullscreen; microphone; encrypted-media; clipboard-write; local-network-access; loopback-network'; frame.src = HOME + '/control?panel=1' + (DOCK ? '&dock=1' : ''); frame.onload = () => tell(true); document.body.append(frame); }
+  if (up && !frame) { frame = document.createElement('iframe'); frame.allow = 'autoplay; fullscreen; microphone; encrypted-media; clipboard-write; local-network-access; loopback-network'; frame.src = HOME + '/control?panel=1' + (DOCK ? '&dock=1&v=' + chrome.runtime.getManifest().version : ''); frame.onload = () => tell(true); document.body.append(frame); }
   if (!up && frame) { frame.remove(); frame = null; if (DOCK) parent.postMessage({ kq: 'off' }, YT); }
 }
 addEventListener('message', (e) => { if (e.origin !== HOME) return; if (e.data?.kq === 'ready') tell(true); if (DOCK && ['hole', 'quiet'].includes(e.data?.kq)) parent.postMessage(e.data, YT); });

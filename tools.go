@@ -32,9 +32,9 @@ var extVersion = func() string {
 	return m.Version
 }()
 
-// dockLocked บอกว่าส่วนขยายในเครื่องนี้ใหม่พอจะเปิดแบบหน้าต่างเดียว
+// dockLocked บอกว่าส่วนขยายในเครื่องนี้เปิดแบบหน้าต่างเดียวได้ รุ่น 1.2 ขึ้นไปโหลดตัวเองใหม่ได้เมื่อหน้าต่างเปิด จึงไม่ต้องรอให้ตรงรุ่น
 func (a *App) dockLocked() bool {
-	return a.port == 8080 && a.cfg.ExtVer != "" && !newer("1.3", a.cfg.ExtVer) && time.Since(a.cfg.ExtSeen) < 30*24*time.Hour
+	return a.port == 8080 && a.cfg.ExtVer != "" && !newer("1.2", a.cfg.ExtVer) && time.Since(a.cfg.ExtSeen) < 30*24*time.Hour
 }
 
 // extHello รับรายงานรุ่นจากส่วนขยาย และบอกรุ่นที่วางไว้ในโฟลเดอร์ เพื่อให้โหลดตัวเองใหม่เมื่อโปรแกรมอัปเดต
