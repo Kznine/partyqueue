@@ -74,6 +74,7 @@ type State struct {
 	Up        *Song    `json:"up"` // เพลงที่จะเล่นต่อเองเมื่อคิวหมด
 	Ver       string   `json:"ver"`
 	Pub       string   `json:"pub"` // ลิงก์สาธารณะ: ว่าง, starting, on, error
+	VPN       string   `json:"vpn,omitempty"` // on เน็ตของเครื่องผ่าน VPN, only ไม่มีที่อยู่อื่นให้มือถือเข้า
 	Public    bool     `json:"public"`
 	NewVer    string   `json:"newVer"`
 	StopAfter bool     `json:"stopAfter"`
@@ -318,7 +319,9 @@ func (a *App) viewLocked() State {
 		s.Ratio = 16.0 / 9
 	}
 	s.Searches = max(0, searchLimit-a.usedLocked())
-	s.URL, s.Public = fmt.Sprintf("http://%s:%d", a.ipLocked(), a.port), a.cfg.Public
+	n, vpn := a.netLocked()
+	s.VPN = vpn
+	s.URL, s.Public = fmt.Sprintf("http://%s:%d", n.IP, a.port), a.cfg.Public
 	if s.Pub == "on" {
 		s.URL = a.pubURL
 	}
@@ -872,7 +875,7 @@ func (a *App) routes() http.Handler {
 				gs = append(gs, *g)
 			}
 		}
-		out := map[string]any{"pin": a.cfg.PIN, "hasKey": a.cfg.APIKey != "", "used": a.usedLocked(), "limit": searchLimit, "ip": a.ipLocked(), "ips": localIPs(), "port": a.port, "ver": version, "dock": a.dockLocked(), "ext": time.Since(a.cfg.ExtSeen) < 30*24*time.Hour, "extPath": a.extPath, "autoUpdate": !a.cfg.NoAutoUpdate, "moods": moods, "local": remoteLoopback(c.r) && localName(c.r)}
+		out := map[string]any{"pin": a.cfg.PIN, "hasKey": a.cfg.APIKey != "", "used": a.usedLocked(), "limit": searchLimit, "ip": a.ipLocked(), "nets": append([]Net{}, netCache.nets...), "port": a.port, "ver": version, "dock": a.dockLocked(), "ext": time.Since(a.cfg.ExtSeen) < 30*24*time.Hour, "extPath": a.extPath, "autoUpdate": !a.cfg.NoAutoUpdate, "moods": moods, "local": remoteLoopback(c.r) && localName(c.r)}
 		a.mu.Unlock()
 		sort.Slice(gs, func(i, j int) bool { return gs[i].Seen.After(gs[j].Seen) })
 		out["guests"], out["library"] = gs, a.yt.sources()
@@ -1181,9 +1184,9 @@ func (a *App) setSettings(c *ctx) (any, error) {
 	case "autoUpdate":
 		a.cfg.NoAutoUpdate = !in.On
 	case "ip":
-		for _, ip := range localIPs() {
-			if ip == in.Value {
-				a.cfg.IP = ip
+		for _, n := range netCache.nets {
+			if n.IP == in.Value {
+				a.cfg.IP = n.IP
 			}
 		}
 	case "block":
@@ -1211,54 +1214,6 @@ func (a *App) queueSource(id string, c *ctx) (any, error) {
 }
 
 // ---------- เครือข่าย
-
-func localIPs() []string {
-	out, seen := []string{}, map[string]bool{}
-	add := func(ip net.IP) {
-		if v4 := ip.To4(); v4 != nil && !v4.IsLoopback() && !v4.IsLinkLocalUnicast() && !seen[v4.String()] {
-			seen[v4.String()] = true
-			out = append(out, v4.String())
-		}
-	}
-	// ไม่ได้ส่งข้อมูลออก แค่ถามระบบว่าปกติออกเน็ตทางไหน
-	if c, err := net.Dial("udp4", "8.8.8.8:53"); err == nil {
-		add(c.LocalAddr().(*net.UDPAddr).IP)
-		c.Close()
-	}
-	ifs, _ := net.Interfaces()
-	for _, f := range ifs {
-		if f.Flags&net.FlagUp == 0 {
-			continue
-		}
-		as, _ := f.Addrs()
-		for _, x := range as {
-			if n, ok := x.(*net.IPNet); ok {
-				add(n.IP)
-			}
-		}
-	}
-	return out
-}
-
-var ipCache struct {
-	at  time.Time
-	ips []string
-}
-
-func (a *App) ipLocked() string {
-	if time.Since(ipCache.at) > 10*time.Second {
-		ipCache.at, ipCache.ips = time.Now(), localIPs()
-	}
-	for _, ip := range ipCache.ips {
-		if ip == a.cfg.IP {
-			return ip
-		}
-	}
-	if len(ipCache.ips) > 0 {
-		return ipCache.ips[0]
-	}
-	return "localhost"
-}
 
 func openBrowser(url string) {
 	var c *exec.Cmd
@@ -1352,6 +1307,7 @@ func main() {
 	go a.writeExt()
 	go a.watchUpdates()
 	go a.tunnel()
+	go a.watchNet()
 	go a.yt.background()
 	if a.st.Now != nil {
 		go a.yt.prepareLyrics(*a.st.Now)
