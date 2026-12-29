@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"embed"
+	"encoding/json"
 	"io/fs"
 	"math/rand/v2"
 	"net/http"
@@ -19,6 +20,42 @@ import (
 var extFS embed.FS
 
 const extOrigin = "chrome-extension://eienkfalepagnhogjdgobeaghchmagdf"
+
+// dockURL เปิด YouTube เป็นหน้าต่างแอป ส่วนขยายเห็น kq=1 แล้ววางคิวไว้ฝั่งขวา
+const dockURL = "https://www.youtube.com/?kq=1"
+
+var extVersion = func() string {
+	var m struct{ Version string }
+	b, _ := extFS.ReadFile("extension/manifest.json")
+	_ = json.Unmarshal(b, &m)
+	return m.Version
+}()
+
+// dockLocked บอกว่าส่วนขยายในเครื่องนี้ใหม่พอจะเปิดแบบหน้าต่างเดียว
+func (a *App) dockLocked() bool {
+	return a.port == 8080 && a.cfg.ExtVer != "" && !newer("1.2", a.cfg.ExtVer) && time.Since(a.cfg.ExtSeen) < 30*24*time.Hour
+}
+
+// extHello รับรายงานรุ่นจากส่วนขยาย และบอกรุ่นที่วางไว้ในโฟลเดอร์ เพื่อให้โหลดตัวเองใหม่เมื่อโปรแกรมอัปเดต
+func (a *App) extHello(c *ctx) (any, error) {
+	var in struct{ Ver string }
+	if err := c.body(&in); err != nil {
+		return nil, err
+	}
+	if !fromExt(c.r) {
+		return nil, fail(403, "ใช้ได้จากส่วนขยายเท่านั้น")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if v := cleanText(in.Ver, 12); v != a.cfg.ExtVer || time.Since(a.cfg.ExtSeen) > time.Hour {
+		a.cfg.ExtVer, a.cfg.ExtSeen = v, time.Now()
+		a.changedLocked()
+	}
+	if a.extPath == "" { // ยังวางไฟล์ไม่เสร็จ
+		return map[string]string{"ver": ""}, nil
+	}
+	return map[string]string{"ver": extVersion}, nil
+}
 
 type Set struct {
 	ID    string `json:"id"`

@@ -9,3 +9,13 @@
 #kqsay{all:initial;position:fixed;left:50%;bottom:32px;z-index:2147483001;transform:translateX(-50%);max-width:min(520px,90vw);box-sizing:border-box;padding:13px 22px;border-radius:26px;background:#22094A;color:#fff;font:600 16px/1.5 "Leelawadee UI","Segoe UI",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4);pointer-events:none}
 #kqsay[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.kqadd{transition:none}}
+
+/* หน้าต่างเดียว */
+:root{--kqw:360px}
+@media(max-width:1100px){:root{--kqw:320px}}
+#kqdock{position:fixed;top:0;right:0;bottom:0;width:var(--kqw);height:100%;border:0;z-index:2147482000;background:#1A0833;display:none}
+html.kqdock #kqdock{display:block}
+html.kqdock ytd-app,html.kqdock ytd-app #masthead-container{width:calc(100vw - var(--kqw))!important;min-width:0!important}
+#kqtab{all:initial;position:fixed;right:0;top:50%;z-index:2147482000;padding:16px 10px;border-radius:16px 0 0 16px;background:linear-gradient(120deg,#D92565,#8F2BD9);color:#fff;font:600 16px/1.2 "Leelawadee UI","Segoe UI",sans-serif;writing-mode:vertical-rl;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+#kqtab[hidden]{display:none}
+#kqtab:focus-visible{outline:3px solid #fff;outline-offset:-5px}

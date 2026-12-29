@@ -106,6 +106,7 @@ type Config struct {
 	NoAutoUpdate bool
 	Sets         []Set
 	ExtSeen      time.Time
+	ExtVer       string
 }
 
 type Play struct {
@@ -620,7 +621,11 @@ func (a *App) routes() http.Handler {
 			}
 			if name == "control.html" && r.URL.Query().Get("panel") == "1" && remoteLoopback(r) && localName(r) {
 				w.Header().Del("X-Frame-Options") // ให้เฉพาะส่วนขยายของเราฝังได้
-				w.Header().Set("Content-Security-Policy", "frame-ancestors "+extOrigin)
+				who := "frame-ancestors " + extOrigin
+				if r.URL.Query().Get("dock") == "1" { // หน้าต่างเดียว: ส่วนขยายวางแถบนี้ไว้ในหน้า YouTube
+					who += " https://www.youtube.com"
+				}
+				w.Header().Set("Content-Security-Policy", who)
 				a.mu.Lock()
 				a.cfg.ExtSeen = time.Now()
 				a.mu.Unlock()
@@ -846,6 +851,7 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("/api/sets", a.api(hostOnly, "GET", a.setsGet))
 	m.HandleFunc("/api/sets/do", a.api(hostOnly, "POST", a.setsDo))
 	m.HandleFunc("/api/ext/open", a.api(hostOnly, "POST", a.openExt))
+	m.HandleFunc("/api/ext/hello", a.api(hostOnly, "POST", a.extHello))
 	m.HandleFunc("/api/open", a.api(hostOnly, "POST", a.openWindow))
 	m.HandleFunc("/api/tv", a.api(hostOnly, "POST", a.tvReport))
 	m.HandleFunc("/api/lyrics", a.api(anyone, "GET", func(c *ctx) (any, error) { return a.yt.lyricsView(), nil }))
@@ -858,7 +864,7 @@ func (a *App) routes() http.Handler {
 				gs = append(gs, *g)
 			}
 		}
-		out := map[string]any{"pin": a.cfg.PIN, "hasKey": a.cfg.APIKey != "", "used": a.usedLocked(), "limit": searchLimit, "ip": a.ipLocked(), "ips": localIPs(), "port": a.port, "ver": version, "ext": time.Since(a.cfg.ExtSeen) < 30*24*time.Hour, "extPath": a.extPath, "autoUpdate": !a.cfg.NoAutoUpdate, "moods": moods, "local": remoteLoopback(c.r) && localName(c.r)}
+		out := map[string]any{"pin": a.cfg.PIN, "hasKey": a.cfg.APIKey != "", "used": a.usedLocked(), "limit": searchLimit, "ip": a.ipLocked(), "ips": localIPs(), "port": a.port, "ver": version, "dock": a.dockLocked(), "ext": time.Since(a.cfg.ExtSeen) < 30*24*time.Hour, "extPath": a.extPath, "autoUpdate": !a.cfg.NoAutoUpdate, "moods": moods, "local": remoteLoopback(c.r) && localName(c.r)}
 		a.mu.Unlock()
 		sort.Slice(gs, func(i, j int) bool { return gs[i].Seen.After(gs[j].Seen) })
 		out["guests"], out["library"] = gs, a.yt.sources()
@@ -1078,7 +1084,14 @@ func (a *App) openWindow(c *ctx) (any, error) {
 	if !remoteLoopback(c.r) || !localName(c.r) || in.Page != "tv" && in.Page != "control" {
 		return nil, fail(403, "เปิดได้จากเครื่องหลักเท่านั้น")
 	}
-	openBrowser(fmt.Sprintf("http://localhost:%d/%s", a.port, in.Page))
+	a.mu.Lock()
+	one := in.Page == "control" && a.dockLocked()
+	a.mu.Unlock()
+	if one {
+		openBrowser(dockURL)
+	} else {
+		openBrowser(fmt.Sprintf("http://localhost:%d/%s", a.port, in.Page))
+	}
 	return nil, nil
 }
 
@@ -1335,6 +1348,13 @@ func main() {
 	a.mu.Unlock()
 	fmt.Printf("\n  คิวเพลงปาร์ตี้ (Party Queue %s)\n\n  TV       http://localhost:%d/tv\n  Control  %s/control   PIN %s\n  Guests   %s\n\n  อย่าปิดหน้าต่างนี้ระหว่างงาน (keep this window open)\n\n", version, a.port, addr, pin, addr)
 	if os.Getenv("KQ_NO_BROWSER") == "" {
+		a.mu.Lock()
+		one := a.dockLocked()
+		a.mu.Unlock()
+		if one { // เปิดก่อน จอทีวีจึงอยู่หน้าสุดให้กดเริ่มปาร์ตี้
+			openBrowser(dockURL)
+			time.Sleep(1500 * time.Millisecond)
+		}
 		openBrowser(fmt.Sprintf("http://localhost:%d/tv", a.port))
 	}
 	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second}

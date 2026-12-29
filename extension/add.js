@@ -58,3 +58,19 @@ for (const n of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'd
   if (e.isTrusted && (n === 'keydown' || n === 'click' && e.button === 0)) { const vid = b === hot ? b.dataset.v : idOf(b.parentElement?.href); if (vid) add(vid); }
 }, { capture: true, passive: false });
 scan();
+
+// ---- หน้าต่างเดียว: YouTube ซ้าย คิวขวา เฉพาะหน้าต่างที่โปรแกรมเปิดให้ หน้า YouTube ปกติไม่เปลี่ยน
+const KEY = 'kq-dock', root = document.documentElement; let dock = false, shown = true;
+try {
+  if ([location.href, performance.getEntriesByType('navigation')[0]?.name || ''].some((u) => new URL(u).searchParams.get('kq') === '1')) sessionStorage.setItem(KEY, sessionStorage.getItem(KEY) || 'on');
+  dock = !!sessionStorage.getItem(KEY); shown = sessionStorage.getItem(KEY) !== 'off';
+} catch {}
+if (dock) {
+  const f = document.createElement('iframe'), t = document.createElement('button'); f.id = 'kqdock'; f.title = 'คิวเพลงปาร์ตี้'; f.allow = 'clipboard-write; local-network-access; loopback-network'; f.src = chrome.runtime.getURL('panel.html?dock=1');
+  t.id = 'kqtab'; t.type = 'button'; t.textContent = 'แสดงคิว';
+  const lay = () => { const full = !!document.fullscreenElement; root.classList.toggle('kqdock', shown && !full); t.hidden = shown || full; dispatchEvent(new Event('resize')); later(); };
+  const set = (v) => { shown = v; try { sessionStorage.setItem(KEY, v ? 'on' : 'off'); } catch {} lay(); };
+  t.onclick = () => set(true); addEventListener('message', (e) => { if (e.origin === new URL(f.src).origin && e.data?.kq === 'hide') set(false); }); document.addEventListener('fullscreenchange', lay);
+  root.append(f, t); lay();
+}
+try { chrome.runtime.sendMessage({ kq: 'hello', dock }).catch(() => {}); } catch {}
