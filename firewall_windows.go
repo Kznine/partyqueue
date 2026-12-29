@@ -45,6 +45,14 @@ $r`
 
 func exePath() string {
 	p, _ := os.Executable()
+	u, err := syscall.UTF16FromString(p) // ชื่อย่อแบบ RUNNER~1 ไม่ตรงกับที่ไฟร์วอลล์เก็บ
+	if err != nil {
+		return p
+	}
+	b := make([]uint16, 1024)
+	if n, err := syscall.GetLongPathName(&u[0], &b[0], uint32(len(b))); err == nil && n > 0 && int(n) < len(b) {
+		return syscall.UTF16ToString(b[:n])
+	}
 	return p
 }
 
@@ -67,8 +75,8 @@ func allowWiFi(port int) error {
 	} {
 		c := exec.Command("netsh", append([]string{"advfirewall", "firewall"}, a...)...)
 		quiet(c)
-		if err := c.Run(); err != nil && i > 0 { // ไม่มีกติกาเดิมให้ล้าง ไม่ใช่ข้อผิดพลาด
-			return err
+		if b, err := c.CombinedOutput(); err != nil && i > 0 { // ไม่มีกติกาเดิมให้ล้าง ไม่ใช่ข้อผิดพลาด
+			return fmt.Errorf("%w: %s", err, b)
 		}
 	}
 	return nil

@@ -307,6 +307,7 @@ async function update(file) {
 }
 $('#newv button').onclick = async (e) => { const b = e.target; b.disabled = true; b.textContent = 'กำลังดาวน์โหลด'; try { await put('update'); b.textContent = 'กำลังเปิดใหม่'; } catch (x) { toast(x.message, 7000); b.disabled = false; b.textContent = 'ลองอีกครั้ง'; } };
 async function settings() {
+  if (!st) { setTimeout(settings, 300); return; } // เพิ่งเปิดหน้า ข่าวแรกยังมาไม่ถึง
   let s; try { s = await api('/api/settings'); } catch (e) { toast(e.message); return; }
   const put2 = (q, ...x) => { const e = $(q), i = e.contains(document.activeElement) && document.activeElement; if (!(i && i.type !== 'file' && i.value && i.matches('input[type=text],input[type=password]') && !i.form?.querySelector('button').disabled)) e.replaceChildren(...x); }; // อย่าวาดทับช่องที่กำลังพิมพ์
   const field = (id, label, ph, btn, fn, type = 'text') => { const i = h('input', { id, type, placeholder: ph, autocomplete: 'off', spellcheck: 'false' }), b = h('button', { class: 'btn go fix' }, btn); return h('form', { class: 'set', onsubmit: async (e) => { e.preventDefault(); if (!i.value.trim()) return; b.disabled = true; try { await fn(i.value); i.value = ''; } catch (x) { toast(x.message, 6000); } b.disabled = false; settings(); } }, h('label', { for: id }, label), h('div', { class: 'bar' }, i, b)); }, small = (t, f) => h('button', { class: 'btn sm fix', onclick: f }, t);

@@ -27,7 +27,6 @@ func TestFirewall(t *testing.T) {
 	was := run(`(Get-NetFirewallProfile|%{"$($_.Name)=$($_.Enabled)"}) -join ','`)
 	t.Log(was)
 	run(`Set-NetFirewallProfile -All -Enabled True`)
-	defer run(`Set-NetFirewallProfile -All -Enabled False`)
 	at := time.Now()
 	if s := firewallState(8080, n[0].Name); s != "none" {
 		t.Errorf("ยังไม่มีกติกา: %q", s)
@@ -35,6 +34,7 @@ func TestFirewall(t *testing.T) {
 	t.Log("ใช้เวลา", time.Since(at))
 	exe := strings.ReplaceAll(exePath(), "'", "''")
 	run(`New-NetFirewallRule -DisplayName kqtest -Direction Inbound -Program '` + exe + `' -Action Block | Out-Null`)
+	t.Log(exe, run(`Get-NetFirewallRule -DisplayName kqtest|%{($_|Get-NetFirewallApplicationFilter).Program}`))
 	if s := firewallState(8080, n[0].Name); s != "block" {
 		t.Errorf("ถูกกั้น: %q", s)
 	}
