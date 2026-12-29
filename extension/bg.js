@@ -21,19 +21,21 @@ const send = async (path, body) => (await post(path, body)).ok;
 
 // บอกโปรแกรมว่าใช้รุ่นไหน ถ้าโปรแกรมวางไฟล์ใหม่กว่าไว้แล้ว โหลดตัวเองใหม่หนึ่งครั้ง แล้วเปิดหน้าต่างรวมกลับมา
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-async function hello(tab) {
+async function hello() {
   const ver = chrome.runtime.getManifest().version;
   try {
     const r = await fetch(HOME + '/api/ext/hello', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ver }) }); if (!r.ok) return;
     const to = (await r.json()).ver; if (!to || !newer(to, ver)) return;
     const s = await chrome.storage.local.get('tried'); if (s.tried === to) return;
-    await chrome.storage.local.set({ tried: to, again: tab ? [tab] : [] }); chrome.runtime.reload();
+    await chrome.storage.local.set({ tried: to }); chrome.runtime.reload(); // หน้าต่างแอปเห็นว่าส่วนขยายเดิมหายไป แล้วรีเฟรชตัวเอง (add.js)
   } catch {} // โปรแกรมยังไม่เปิด
 }
 chrome.storage.local.get('again').then(async (s) => { if (!s.again?.length) return; await chrome.storage.local.remove('again'); for (const t of s.again) chrome.tabs.reload(t).catch(() => {}); });
+// อัปเดตจากส่วนขยายรุ่น 1.2 ถึง 1.4 ซึ่งหน้าต่างรีเฟรชตัวเองไม่เป็น
+chrome.runtime.onInstalled.addListener(async () => { try { for (const w of await chrome.windows.getAll({ populate: true, windowTypes: ['app', 'popup'] })) for (const t of w.tabs || []) if (/^https:\/\/www\.youtube\.com\//.test(t.url || '')) chrome.tabs.reload(t.id).catch(() => {}); } catch {} });
 hello();
 chrome.runtime.onMessage.addListener((m, from, reply) => {
-  if (from.id === chrome.runtime.id && m?.kq === 'hello') { hello(m.dock ? from.tab?.id : 0); return; }
+  if (from.id === chrome.runtime.id && m?.kq === 'hello') { hello(); return; }
   if (from.id !== chrome.runtime.id || m?.kq !== 'add' || !/^[\w-]{11}$/.test(m.vid)) return;
   post('/api/add', { vid: m.vid, next: false }).then(reply); return true; // ตอบทีหลัง
 });
