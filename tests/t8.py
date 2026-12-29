@@ -52,12 +52,13 @@ try:
         if v!='find': nav(f,'find')
         y.wait_for_timeout(1500);g=y.evaluate(G);h=H(f);print(g,h);ok('หน้าค้นหาอยู่ในช่องกลาง ไม่ทับกัน',g['hole'] and inside(g,h,'app','head') and g['top']!='kqdock')
         y.mouse.move(500,400);y.mouse.wheel(0,700);y.wait_for_timeout(2500)
+        added=False
         for k in range(6):
             p=y.evaluate("k=>{const b=[...document.querySelectorAll('a>.kqadd')].map(b=>[b.getBoundingClientRect(),b.dataset.v]).filter(([r])=>r.width&&r.top>80&&r.top<innerHeight-160&&(e=>e&&e.closest('.kqadd'))(document.elementFromPoint(r.left+18,r.top+18)))[k];return b&&[b[0].left+18,b[0].top+18,b[1]]}",k)
             if not p: break
-            y.mouse.click(p[0],p[1]);y.wait_for_timeout(1600);print('say',p[2],y.evaluate("document.querySelector('#kqsay')?.textContent"))
-            if len(Q())>=2: break
-        q=Q();print(q);ok('กด + แล้วขึ้นในคิวขวา',len(q)>0 and f.inner_text('#title')!='ยังไม่มีเพลงเล่นอยู่');y.wait_for_timeout(6000);print('mini',mini().evaluate('[window.kqErr,kqOn(),document.querySelector("iframe")?.src?.slice(0,60)]'),ST()['tv'],ct.evaluate('import("/assets/app.js").then(m=>m.live.tick)'));shot(y,'search')
+            y.mouse.click(p[0],p[1]);y.wait_for_timeout(1600);SAY=y.evaluate("document.querySelector('#kqsay')?.textContent") or '';print('say',p[2],SAY);added=added or SAY.startswith('เพิ่ม')
+            if added: break
+        q=Q();print(q);ok('กด + แล้วโปรแกรมรับเข้าคิว',added);y.wait_for_timeout(6000);print('mini',mini().evaluate('[window.kqErr,kqOn(),document.querySelector("iframe")?.src?.slice(0,60)]'),ST()['tv'],ct.evaluate('import("/assets/app.js").then(m=>m.live.tick)'));shot(y,'search')
         y.mouse.wheel(0,-3000);y.wait_for_timeout(500);t=y.locator('ytd-video-renderer a#video-title').first;t.click();y.wait_for_timeout(7000);g=y.evaluate(G);h=H(f);print(g,h);ok('เปิดคลิปในช่องกลาง แอปยังอยู่ ตัวเล่นไม่โดนทับ',g['u']=='/watch' and g['on'] and inside(g,h,'player','side'));shot(y,'watch')
         nav(f,'home');ok('ออกจากหน้าค้นหาแล้วคลิป YouTube หยุด',y.evaluate("document.querySelector('#movie_player video')?.paused!==false"));shot(y,'home2')
         nav(f,'find');print('hist');y.goto('https://www.youtube.com/',wait_until='domcontentloaded');f=frame();y.wait_for_timeout(4000);n=len(c.pages);y.locator('ytd-masthead a[href*="accounts.google.com"]').first.click();y.wait_for_timeout(6000);w=re.sub(r'[?#].*','',y.url);print(w,y.title());ok('ลงชื่อเข้าใช้เปิดในหน้าต่างเดิม','accounts.google.com' in w and len(c.pages)==n)

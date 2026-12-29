@@ -1,4 +1,4 @@
-# ส่งต่องาน: คิวเพลงปาร์ตี้ (PartyQueue) รุ่น 1.6
+# ส่งต่องาน: คิวเพลงปาร์ตี้ (PartyQueue) รุ่น 1.7
 
 ผู้ใช้เขียนภาษาไทย ตอบเป็นไทย ใช้บนคอม Windows เครื่องเดียว มีมิกเซอร์ MAONO AME2 ตัดเสียงร้องที่ตัวเครื่อง
 
@@ -22,7 +22,7 @@
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o PartyQueue.exe .
     go vet ./... && go test ./...
 ชุดทดสอบรันเองบน GitHub Actions (.github/workflows/test.yml) เมื่อส่งขึ้นแบรนช์ claude/** ดูผลที่แท็บ Actions
-- t.py ถึง t6.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
+- t.py ถึง t8.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
 - win.py: เครื่อง Windows จริงของ GitHub ไล่อัปเดตจากรุ่น 1.5 หลายรุ่นติดกัน แถบข้างจากโฟลเดอร์ชื่อไทย และดาวน์โหลด cloudflared ของจริง
 
 ## ข้อจำกัดที่ยึดไว้ (เงื่อนไข YouTube API)
@@ -30,11 +30,15 @@
 
 extension/add.js วางปุ่ม + เฉพาะบนรูปคลิปในหน้า YouTube ไม่แตะตัวเล่นหลัก ตอนชี้ค้างมีปุ่มลอยอยู่มุมรูปเดิม เพราะ YouTube เล่นตัวอย่างทับรูป
 
-หน้าต่างเดียว: โปรแกรมเปิด https://www.youtube.com/?kq=1 เป็นหน้าต่างแอป add.js วาง panel.html?dock=1 ไว้ฝั่งขวา ซึ่งฝัง /control?panel=1&dock=1 อีกชั้น
+แอปเต็มรูปแบบ (1.7): โปรแกรมเปิด https://www.youtube.com/?kq=1 เป็นหน้าต่างแอป add.js วาง panel.html?dock=1 คลุมทั้งหน้าต่าง ซึ่งฝัง /control?panel=1&dock=1 อีกชั้น
+- web/control.html ตัวแปร app (FULL) คือส่วนของแอป: หน้าแรก กำลังเล่น คลังเพลง แผงขวา (คิวและตั้งค่า กดขยายได้) หน้าควบคุมปกติ แถบข้าง และมือถือไม่เปลี่ยน
+- หน้าค้นหา: ส่ง {kq:'hole'} ผ่าน panel.js ไป add.js ให้เจาะ clip-path เห็น YouTube จริงและกดได้ ออกจากหน้านี้แล้วคลิปของ YouTube หยุดเอง
+- ตัวเล่นในแอปคือ /tv?mini=1 (รหัสจอขึ้นต้น mini-) ลอยตามช่อง .slot ห้ามย้ายใน DOM เพราะวิดีโอจะโหลดใหม่ เปิดจอทีวีแล้วเสียงย้ายไปทีวีเอง
+- เพลงที่ชอบคือ Set ที่ ID เป็น like คำสั่งเพิ่มใน /api/sets/do: new like add drop rename one play
 ส่วนขยายรายงานรุ่นที่ /api/ext/hello และโหลดตัวเองใหม่เมื่อโปรแกรมวางไฟล์ใหม่กว่า แก้ไฟล์ใน extension/ ต้องเพิ่มเลขรุ่นใน manifest.json ทุกครั้ง
 
 ## ค้างอยู่
-1. ยังไม่ได้ลองบนเครื่องจริง: แถบข้างใน Chrome ของผู้ใช้, ลิงก์ Cloudflare จริง, อัปเดตในตัวบน Windows, ไฟตามจังหวะผ่าน AME2
+1. ยังไม่ได้ลองบนเครื่องจริง: คลิป YouTube จริงเล่นในแอป (เครื่องของ GitHub โดน YouTube ปฏิเสธทุกหน้า จึงยืนยันไม่ได้), YouTube ที่ล็อกอินแล้ว, แถบข้างใน Chrome ของผู้ใช้, ลิงก์ Cloudflare จริง, อัปเดตในตัวบน Windows, ไฟตามจังหวะผ่าน AME2
 2. ทาง B ที่ยังไม่ได้ทำ: ล็อกอิน YouTube เพื่อดึงเพลย์ลิสต์ส่วนตัวและเซฟเพลงของงานกลับ ต้องถามผู้ใช้ก่อน
 3. ออกรุ่นใหม่: แก้เลขรุ่นใน update.go ส่งขึ้น main แล้วให้ผู้ใช้กด Publish release เองที่
    https://github.com/Kznine/partyqueue/releases/new?tag=vX.Y&target=main (เซสชันของ Claude ส่งแท็กไม่ได้)
