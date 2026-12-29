@@ -13,7 +13,8 @@ jobs:
         with: { go-version: stable }
       - run: go test ./...
       - run: |
-          grep -q "version = \"${GITHUB_REF_NAME#v}\"" update.go
+          V=$(printf %s "$GITHUB_REF_NAME" | sed 's/^[vV. ]*//') # พิมพ์แท็กเป็น v.1.8 ก็ใช้ได้
+          grep -q "version = \"$V\"" update.go
           mkdir PartyQueue && cp README.txt PartyQueue/ && cp -r licenses PartyQueue/
           GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o PartyQueue/PartyQueue.exe .
           zip -r PartyQueue.zip PartyQueue

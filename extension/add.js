@@ -68,18 +68,18 @@ try {
 } catch {}
 if (dock) {
   const f = document.createElement('iframe'); f.id = 'kqdock'; f.title = 'คิวเพลงปาร์ตี้'; f.allow = 'autoplay; fullscreen; microphone; encrypted-media; clipboard-write; local-network-access; loopback-network'; f.src = chrome.runtime.getURL('panel.html?dock=1');
-  const from = new URL(f.src).origin, video = () => document.querySelector('#movie_player video'); let hole = null, t = 0;
+  const from = new URL(f.src).origin, video = () => document.querySelector('#movie_player video'); let hole = null, t = 0, off = false, met = false;
   const lay = () => {
-    const full = !!document.fullscreenElement && document.fullscreenElement !== f; root.classList.toggle('kqdock', !full); if (!hole) video()?.pause();
-    const s = hole && !full ? { l: hole.l, r: innerWidth - hole.r, b: innerHeight - hole.b, t: hole.t } : null; root.classList.toggle('kqhole', !!s); if (s) for (const k in s) root.style.setProperty('--kq' + k, Math.round(s[k]) + 'px'); dispatchEvent(new Event('resize')); later();
+    const full = !!document.fullscreenElement && document.fullscreenElement !== f; root.classList.toggle('kqdock', !full); root.classList.toggle('kqoff', off); if (!hole && !off) video()?.pause();
+    const s = off && !full ? { l: 0, r: 380, b: 0, t: 0 } : hole && !full ? { l: hole.l, r: innerWidth - hole.r, b: innerHeight - hole.b, t: hole.t } : null; root.classList.toggle('kqhole', !!s); if (s) for (const k in s) root.style.setProperty('--kq' + k, Math.round(s[k]) + 'px'); dispatchEvent(new Event('resize')); later();
   };
-  const cut = (m) => {
+  const cut = (m) => { met = true; off = m.kq === 'off';
     const ok = ['l', 't', 'r', 'b', 'w', 'h'].every((k) => Number.isFinite(m[k])) && m.r - m.l > 50 && m.b - m.t > 50; hole = ok ? m : null;
     f.style.clipPath = ok ? `path(evenodd,"M0 0H${m.w}V${m.h}H0ZM${m.l} ${m.t}H${m.r}V${m.b}H${m.l}Z")` : ''; clearTimeout(t); t = setTimeout(lay, 160);
   };
-  addEventListener('message', (e) => { if (e.origin !== from || e.source !== f.contentWindow) return; if (e.data?.kq === 'hole') cut(e.data); if (e.data?.kq === 'quiet') video()?.pause(); });
-  document.addEventListener('play', (e) => { if (e.target.closest?.('#movie_player')) { if (!hole) e.target.pause(); else f.contentWindow.postMessage({ kq: 'ytplay' }, from); } }, true);
+  addEventListener('message', (e) => { if (e.origin !== from || e.source !== f.contentWindow) return; if (['hole', 'off'].includes(e.data?.kq)) cut(e.data); if (e.data?.kq === 'quiet') video()?.pause(); });
+  document.addEventListener('play', (e) => { if (e.target.closest?.('#movie_player')) { if (!hole && !off) e.target.pause(); else f.contentWindow.postMessage({ kq: 'ytplay' }, from); } }, true);
   document.addEventListener('fullscreenchange', lay); f.addEventListener('pointerenter', () => { x = y = -1; follow(); });
-  root.append(f); lay();
+  root.append(f); lay(); setTimeout(() => { if (!met) cut({ kq: 'off' }); }, 5000); // โปรแกรมไม่ตอบ ก็ยังใช้ YouTube ได้ มีแค่แถบบอกอยู่ขวา
 }
 try { chrome.runtime.sendMessage({ kq: 'hello', dock }).catch(() => {}); } catch {}

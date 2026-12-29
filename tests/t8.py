@@ -76,6 +76,9 @@ try:
             ct.wait_for_timeout(200)
         f=frame(80);print([w.url for w in c.service_workers],SE()['dock'],y.evaluate(G),[x.url for x in y.frames]);ok('ส่วนขยายโหลดตัวเองใหม่แล้วแอปกลับมา',bool(f) and SE()['dock'] is True);y.wait_for_timeout(900)
         g=y.evaluate(G);ok(f'หน้าแรกคลุมทั้งหน้าต่าง {g}',g['top']=='kqdock' and not g['hole']);shot(y,'empty')
+        f.click('#qtabs [data-t=s]');y.wait_for_timeout(300)
+        with y.expect_request('**/api/open') as rq: f.click('#qset .btn:has-text("หน้าควบคุมแยก")')
+        ok('เปิดหน้าควบคุมแบบเดิมแยกหน้าต่างได้','panel' in rq.value.post_data and rq.value.response().ok);f.click('#qtabs [data-t=q]')
         nav(f,'find');g=y.evaluate(G);h=H(f);ok(f'หน้าค้นหาเห็น YouTube ในช่องกลาง {g} {h}',g['hole'] and g['top']!='kqdock' and inside(g,h,'app','head') and g['head'][2]==h[2])
         for i in('#a0','#a1'): r=y.locator(i).bounding_box();y.mouse.click(r['x']+26,r['y']+26);y.wait_for_timeout(900)
         ok('กด + แล้วขึ้นในคิวพร้อมชื่อคนเพิ่ม','คืนนี้' in f.inner_text('#title') and 'ทะเล' in f.inner_text('#q .queue') and 'เพิ่ม' in f.inner_text('#q .queue') and Q()==['demoSong000','demoSong001'])
@@ -98,6 +101,7 @@ try:
         y.set_viewport_size({'width':1100,'height':660});y.wait_for_timeout(900);nav(f,'find');ok('จอเล็กไม่ล้น '+str(over(f)[:3]),not over(f) and inside(y.evaluate(G),H(f),'app','head'));shot(y,'small')
         z=c.new_page();z.goto('https://www.youtube.com/results');z.wait_for_timeout(900);ok('แท็บ YouTube ปกติไม่เปลี่ยน',z.locator('#kqdock').count()==0 and z.locator('#a0>.kqadd').count()==1)
         for u in('control?dock=1','tv'): h=subprocess.run(['curl','-sI','-X','GET','--noproxy','localhost','http://localhost:8080/'+u],capture_output=True,text=True).stdout;ok('หน้าอื่นยังฝังไม่ได้ '+u,'X-Frame-Options' in h)
+        e0=list(errs);y.set_viewport_size({'width':1440,'height':860});a.terminate();a.wait();y.wait_for_timeout(6500);g=y.evaluate(G);ok(f'ปิดโปรแกรมแล้วยังใช้ YouTube ได้ {g}',g['top']!='kqdock' and g['app'][1]==1060);y.reload();y.wait_for_timeout(7000);g=y.evaluate(G);ok('เปิดค้างตอนโปรแกรมปิด หน้าต่างยังกดได้',g['top']!='kqdock' and g['app'][1]==1060);shot(y,'off');errs=e0
         ok('ไม่มี error '+str(errs[:3]),not errs)
     c.close()
 finally: a.kill();m.kill()

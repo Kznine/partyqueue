@@ -104,7 +104,7 @@ for (let i = 0; i < 18; i++) $('#bars').append(h('i', { style: `height:${30 + Ma
 // ---- ตัวเล่น YouTube ของจริง
 const apiReady = new Promise((ok) => { window.onYouTubeIframeAPIReady = ok; });
 const tag = h('script', { src: 'https://www.youtube.com/iframe_api' }); tag.onerror = () => toast('โหลดตัวเล่น YouTube ไม่ได้ ตรวจอินเทอร์เน็ต', 9000); document.head.append(tag);
-$('#open').onclick = (e) => { e.preventDefault(); api('/api/open', { page: 'control' }).catch(() => { if (!window.open('/control', 'kq-control', 'popup,width=1280,height=860')) location.href = '/control'; }); };
+$('#open').onclick = (e) => { e.preventDefault(); api('/api/open', { page: 'panel' }).catch(() => { if (!window.open('/control', 'kq-control', 'popup,width=1280,height=860')) location.href = '/control'; }); };
 const want = () => !st?.now ? '' : !st.vocalOn && st.alts[st.alt] ? st.alts[st.alt] : st.now.vid;
 $('#begin').onclick = async () => {
   if (!MINI && !document.fullscreenElement) full(); $('#begin').disabled = true; await apiReady;

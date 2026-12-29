@@ -1085,7 +1085,7 @@ func (a *App) openWindow(c *ctx) (any, error) {
 	if err := c.body(&in); err != nil {
 		return nil, err
 	}
-	if !remoteLoopback(c.r) || !localName(c.r) || in.Page != "tv" && in.Page != "control" {
+	if !remoteLoopback(c.r) || !localName(c.r) || in.Page != "tv" && in.Page != "control" && in.Page != "panel" {
 		return nil, fail(403, "เปิดได้จากเครื่องหลักเท่านั้น")
 	}
 	a.mu.Lock()
@@ -1094,6 +1094,9 @@ func (a *App) openWindow(c *ctx) (any, error) {
 	if one {
 		openBrowser(dockURL)
 	} else {
+		if in.Page == "panel" { // หน้าควบคุมแบบเดิม แยกหน้าต่าง
+			in.Page = "control"
+		}
 		openBrowser(fmt.Sprintf("http://localhost:%d/%s", a.port, in.Page))
 	}
 	return nil, nil

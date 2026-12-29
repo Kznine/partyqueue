@@ -54,7 +54,7 @@ func ghLatest(ctx context.Context, repo string) (string, []ghAsset, error) {
 		Assets []ghAsset
 	}
 	err = json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&r)
-	return strings.TrimPrefix(r.Tag, "v"), r.Assets, err
+	return strings.TrimLeft(r.Tag, "vV. "), r.Assets, err
 }
 
 // ghFetch ดาวน์โหลดแล้วเทียบลายนิ้วมือไฟล์กับที่ GitHub บอก ไม่ตรงหรือไม่มีก็ไม่ใช้
