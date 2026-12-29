@@ -73,7 +73,7 @@ type State struct {
 	AutoMood  string   `json:"autoMood"`
 	Up        *Song    `json:"up"` // เพลงที่จะเล่นต่อเองเมื่อคิวหมด
 	Ver       string   `json:"ver"`
-	Pub       string   `json:"pub"` // ลิงก์สาธารณะ: ว่าง, starting, on, error
+	Pub       string   `json:"pub"`           // ลิงก์สาธารณะ: ว่าง, starting, on, error
 	VPN       string   `json:"vpn,omitempty"` // on เน็ตของเครื่องผ่าน VPN, only ไม่มีที่อยู่อื่นให้มือถือเข้า
 	Public    bool     `json:"public"`
 	NewVer    string   `json:"newVer"`
