@@ -73,7 +73,7 @@ if (dock) {
     const full = !!document.fullscreenElement && document.fullscreenElement !== f; root.classList.toggle('kqdock', !full); root.classList.toggle('kqoff', off); if (!hole && !off) video()?.pause();
     const s = off && !full ? { l: 0, r: 380, b: 0, t: 0 } : hole && !full ? { l: hole.l, r: innerWidth - hole.r, b: innerHeight - hole.b, t: hole.t } : null; root.classList.toggle('kqhole', !!s); if (s) for (const k in s) root.style.setProperty('--kq' + k, Math.round(s[k]) + 'px'); dispatchEvent(new Event('resize')); later();
   };
-  const cut = (m) => { met = true; off = m.kq === 'off';
+  const cut = (m) => { met = true; if (off && m.kq === 'off') return; off = m.kq === 'off';
     const ok = ['l', 't', 'r', 'b', 'w', 'h'].every((k) => Number.isFinite(m[k])) && m.r - m.l > 50 && m.b - m.t > 50; hole = ok ? m : null;
     f.style.clipPath = ok ? `path(evenodd,"M0 0H${m.w}V${m.h}H0ZM${m.l} ${m.t}H${m.r}V${m.b}H${m.l}Z")` : ''; clearTimeout(t); t = setTimeout(lay, 160);
   };

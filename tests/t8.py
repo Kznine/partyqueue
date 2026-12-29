@@ -104,7 +104,7 @@ try:
         ok('ปุ่ม YouTube ในแอปจากหน้าควบคุมเดิม','control' in rq.value.post_data and rq.value.response().ok)
         o=c.new_page();o.set_viewport_size({'width':360,'height':800});o.goto('http://localhost:8080/control?panel=1&dock=1');o.wait_for_selector('#stale .btn',timeout=12000);ok('ส่วนขยายค้างรุ่นเก่ามีวิธีแก้บอก','PartyQueue-Chrome' in o.inner_text('#stale'));shot(o,'stale');o.close()
         for u in('control?dock=1','tv'): h=subprocess.run(['curl','-sI','-X','GET','--noproxy','localhost','http://localhost:8080/'+u],capture_output=True,text=True).stdout;ok('หน้าอื่นยังฝังไม่ได้ '+u,'X-Frame-Options' in h)
-        e0=list(errs);y.set_viewport_size({'width':1440,'height':860});a.terminate();a.wait();y.wait_for_timeout(6500);g=y.evaluate(G);ok(f'ปิดโปรแกรมแล้วยังใช้ YouTube ได้ {g}',g['top']!='kqdock' and g['app'][1]==1060);y.reload();y.wait_for_timeout(7000);g=y.evaluate(G);ok('เปิดค้างตอนโปรแกรมปิด หน้าต่างยังกดได้',g['top']!='kqdock' and g['app'][1]==1060);shot(y,'off');errs=e0
+        e0=list(errs);y.set_viewport_size({'width':1440,'height':860});a.terminate();a.wait();y.wait_for_timeout(6500);g=y.evaluate(G);ok(f'ปิดโปรแกรมแล้วยังใช้ YouTube ได้ {g}',g['top']!='kqdock' and g['app'][1]==1060);y.reload();y.wait_for_timeout(7000);g=y.evaluate(G);ok(f'เปิดค้างตอนโปรแกรมปิด หน้าต่างยังกดได้ {g}',g['top']!='kqdock' and g['app'][1]==1060);shot(y,'off');errs=e0
         ok('ไม่มี error '+str(errs[:3]),not errs)
     c.close()
 finally: a.kill();m.kill()
