@@ -54,6 +54,7 @@ type YT struct {
 	api     string
 	oembed  string
 	readyAt time.Time
+	prep    lyrPrep
 	img     string
 	lrc     string
 	cache   map[string]cached // คำค้น -> ผล

@@ -35,6 +35,16 @@ var ready = func() []Ready {
 	return l
 }()
 
+var readyIDs = func() map[string]bool {
+	m := map[string]bool{}
+	for _, r := range ready {
+		for _, s := range r.Songs {
+			m[s.VID] = true
+		}
+	}
+	return m
+}()
+
 func isReady(id string) bool { return strings.HasPrefix(id, "r-") }
 
 // readyFill เติมความยาวเพลงและตัดคลิปที่ถูกลบหรือเล่นในไทยไม่ได้ ใช้โควตาแค่ 3 หน่วยต่อเดือน

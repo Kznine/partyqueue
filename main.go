@@ -861,6 +861,8 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("/api/open", a.api(hostOnly, "POST", a.openWindow))
 	m.HandleFunc("/api/tv", a.api(hostOnly, "POST", a.tvReport))
 	m.HandleFunc("/api/lyrics", a.api(anyone, "GET", func(c *ctx) (any, error) { return a.yt.lyricsView(), nil }))
+	m.HandleFunc("GET /api/lyrics/prep", a.api(hostOnly, "GET", a.yt.prepLyrics))
+	m.HandleFunc("POST /api/lyrics/prep", a.api(hostOnly, "POST", a.yt.prepLyrics))
 	m.HandleFunc("/api/lyrics/set", a.api(hostOnly, "POST", a.yt.setLyrics))
 	m.HandleFunc("/api/settings", a.api(hostOnly, "GET", func(c *ctx) (any, error) {
 		a.mu.Lock()

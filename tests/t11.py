@@ -33,6 +33,13 @@ try:
     p.click('#v-list button:text-is("เล่นทั้งหมด")');p.wait_for_timeout(1500);st=ST();ok('เล่นทั้งหมวด',st['now']['vid']==n[0]['songs'][0]['vid'] and len(st['queue'])==13)
     p.click('#v-list button:text-is("เก็บเป็นของฉัน")');p.wait_for_timeout(700);z=J('/api/sets')['sets'];ok('เก็บเป็นของฉันได้',z[0]['name']=='เพลงปีใหม่' and len(z[0]['songs'])==14)
     ok('หมวดในโปรแกรมแก้ไม่ได้','error' in P('/api/sets/do',{'do':'delete','id':'r-nye'}) and len(J('/api/ready')['cats'])==7)
+    # เตรียมเนื้อร้องล่วงหน้า (คลังเนื้อจำลองไม่มีเพลงพวกนี้ จึงใส่เองหนึ่งเพลง)
+    W=lambda s,t=20:[p.wait_for_timeout(400) for _ in range(int(t/.4)) if not p.evaluate(s)]
+    P('/api/sets/do',{'do':'add','id':z[0]['id'],'vid':'demoSong000'});p.click('#nav [data-k=sets]');p.wait_for_timeout(500);p.click('#sets .tile button');p.wait_for_timeout(900);ok('ก่อนหาเนื้อบอกให้เตรียม','เตรียมเนื้อร้อง'==p.inner_text('#v-list .prep button'))
+    p.click('#v-list .prep button');W("document.querySelector('#v-list .prep p').textContent.startsWith('เนื้อร้องพร้อม')");ok('เตรียมเนื้อทั้งเพลย์ลิสต์ '+p.inner_text('#v-list .prep p'),'พร้อม 1 จาก 15' in p.inner_text('#v-list .prep p') and 'เอง 14' in p.inner_text('#v-list .prep p') and p.locator('#v-list .lyr.miss:visible').count()==14);shot(p,'prep')
+    P('/api/lyrics/set',{'vid':n[0]['songs'][3]['vid'],'text':'[00:01.00]ก\n[00:05.00]ข\n[00:09.00]ค'});p.click('#nav [data-k=home]');p.click('#v-home [data-cat=r-nye]');p.wait_for_timeout(900);ok('ใส่เองแล้วนับว่าพร้อม','พร้อม 1 จาก 14' in p.inner_text('#v-list .prep p'))
+    p.click('#v-list .hit:nth-child(3) .lyr');p.wait_for_timeout(1500);ok('กดป้ายแล้วไปหน้าใส่เนื้อของเพลงนั้น',p.is_visible('#own') and ST()['now']['vid']==n[0]['songs'][2]['vid'])
+    p.click('#nav [data-k=home]');p.click('#v-home [data-cat=r-kara]');p.wait_for_timeout(700);ok('หมวดคาราโอเกะไม่ต้องหาเนื้อ',not p.is_visible('#v-list .prep'))
     p.click('#nav [data-k=sets]');p.wait_for_timeout(700);shot(p,'library');ok('คลังเพลงมีหมวดและเพลย์ลิสต์ของคุณ',p.locator('#v-sets [data-cat]').count()==7 and p.locator('#sets .tile').count()==1)
     p.fill('#sfind','เบิร์ด');p.wait_for_timeout(300);v=p.locator('#found .hit').count();ok('ค้นชื่อศิลปินเจอข้ามหมวด',v>10 and not p.is_visible('#rcat') and not p.is_visible('#sets'));shot(p,'search')
     p.fill('#sfind','คาราโอเกะ loso');p.wait_for_timeout(300);ok('ค้นหมวดพร้อมศิลปิน',p.locator('#found .hit').count()==2)

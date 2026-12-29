@@ -156,7 +156,9 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 	defer y.mu.Unlock()
 	pool, lib, together, hot := map[string]Song{}, map[string]bool{}, map[string]float64{}, map[string]bool{}
 	for id, c := range y.songs {
-		pool[id] = c.Songs[0]
+		if !readyIDs[id] { // หมวดพร้อมใช้เข้ามาเฉพาะตอนที่คนเปิดเพลงในหมวดนั้น
+			pool[id] = c.Songs[0]
+		}
 	}
 	group := func(l []Song, w float64) { // เคยขึ้นในผลค้นหาหรือเพลย์ลิสต์เดียวกัน = น่าจะแนวเดียวกัน
 		in := 0.0
@@ -176,6 +178,20 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 	}
 	for _, c := range y.cache {
 		group(c.Songs, 2.5)
+	}
+	for _, r := range ready {
+		l, on := []Song{}, false
+		for _, s := range r.Songs {
+			for _, x := range sd.seeds {
+				on = on || x.VID == s.VID
+			}
+			if c, ok := y.songs[s.VID]; ok {
+				l = append(l, c.Songs[0])
+			}
+		}
+		if on {
+			group(l, 2.5)
+		}
 	}
 	for _, src := range y.lib {
 		w := 3.0
