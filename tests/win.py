@@ -49,6 +49,10 @@ try:
     time.sleep(3);l=os.listdir(D);ok('ไม่เหลือไฟล์ค้าง '+str(l),sorted(l)==['PartyQueue-Chrome','PartyQueue.exe'])
     n=subprocess.run(['tasklist','/FI','IMAGENAME eq PartyQueue.exe','/FO','CSV','/NH'],capture_output=True,text=True).stdout.count('PartyQueue.exe');ok(f'เหลือโปรแกรมตัวเดียว ({n})',n==1)
     subprocess.run(['taskkill','/F','/IM','PartyQueue.exe'],capture_output=True);time.sleep(1);shutil.copy(W+'/v15.exe',EXE);start();ok('เปิดรุ่นเก่าแล้วอัปเดตเองตอนเปิด',ver('9.9')=='9.9')
+    # หน้าต่างเดียว: รายงานตัวเป็นส่วนขยายรุ่นใหม่ แล้วสั่งเปิด ต้องได้ Chrome แบบแอปที่หน้า YouTube
+    r=urllib.request.Request('http://localhost:8080/api/ext/hello',data=b'{"ver":"1.2"}',headers={'Content-Type':'application/json','Origin':'chrome-extension://eienkfalepagnhogjdgobeaghchmagdf'});ok('รับรายงานจากส่วนขยาย',bool(json.loads(urllib.request.urlopen(r).read())['ver']))
+    call('/api/open',{'page':'control'});time.sleep(3)
+    p=subprocess.run(['powershell','-NoProfile','-Command',"(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\").CommandLine"],capture_output=True,text=True,encoding='utf-8',errors='ignore').stdout;ok('เปิดหน้าต่างเดียวด้วย Chrome',any('--app=https://www.youtube.com/?kq=1' in x for x in p.splitlines()));subprocess.run(['taskkill','/F','/IM','chrome.exe'],capture_output=True)
     # แถบข้าง
     from playwright.sync_api import sync_playwright
     X=os.path.join(D,'PartyQueue-Chrome')

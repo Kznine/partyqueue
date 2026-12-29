@@ -39,7 +39,7 @@ try:
                 if f and f.query_selector('#app.dock:not([hidden])'): return f
             except Exception: pass
             y.wait_for_timeout(200)
-    G="()=>{const r=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.width)]};return {w:innerWidth,app:r('ytd-app'),head:r('#masthead-container'),dock:r('#kqdock'),player:r('#movie_player'),side:r('#secondary'),cls:document.documentElement.classList.contains('kqdock'),u:location.pathname}}"
+    G="()=>{const r=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.width)]};return {w:innerWidth,app:r('ytd-app'),head:r('#masthead-container'),dock:r('#kqdock'),player:r('#movie_player'),side:r('ytd-watch-flexy #secondary'),cls:document.documentElement.classList.contains('kqdock'),u:location.pathname}}"
     over=lambda f:f.evaluate("[...document.querySelectorAll('button,.btn,input,h2,b')].filter(e=>e.offsetParent&&(r=>r.width&&(r.right>innerWidth+1||r.left<-1))(e.getBoundingClientRect())).filter(e=>!e.closest('.rail,.pane')).map(e=>e.outerHTML.slice(0,90))")
     if REAL:
         y.goto('https://www.youtube.com/?kq=1',wait_until='domcontentloaded');f=frame();ok('แถบคิวต่อโปรแกรมได้ในหน้า YouTube จริง',bool(f));print(y.evaluate(G),errs[:3]);shot(y,'home')
