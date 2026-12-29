@@ -189,3 +189,18 @@ func TestOpening(t *testing.T) {
 		t.Error("ยังไม่มีเพลงก็ต้องมีคำแนะนำ")
 	}
 }
+
+func BenchmarkHome(b *testing.B) {
+	a, _ := newApp(b.TempDir())
+	y := a.yt
+	for i := range 4000 {
+		id := "v" + strings.Repeat("0", 6) + string(rune('A'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676%26)) + "x"
+		y.songs[id] = cached{time.Now(), []Song{gmm(id, "เพลงทดสอบ "+id+" - วงทดสอบ "+id[8:])}}
+	}
+	n := gmm("g1", "คู่กัด - เบิร์ด ธงไชย")
+	a.st.Now = &n
+	b.ResetTimer()
+	for range b.N {
+		y.home("host")
+	}
+}

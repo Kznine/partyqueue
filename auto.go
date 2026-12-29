@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -93,26 +94,46 @@ func artistName(s Song) string {
 }
 
 // sameSong จับเพลงเดียวกันคนละคลิป เช่น MV กับเวอร์ชันแสดงสด
+type songKey struct {
+	names, by []string
+	title     string
+}
+
+var songKeys sync.Map
+
+func keyOf(s Song) songKey {
+	k := s.VID + "\x00" + s.Title + "\x00" + s.Channel
+	if v, ok := songKeys.Load(k); ok {
+		return v.(songKey)
+	}
+	d := songKey{by: artists(s), title: squash(cleanTitle(s.Title))}
+	for _, p := range songNames(s.Title) {
+		if q := squash(p); len([]rune(q)) >= 4 {
+			d.names = append(d.names, q)
+		}
+	}
+	songKeys.Store(k, d)
+	return d
+}
+
 func sameSong(a, b Song) bool {
 	if a.VID == b.VID {
 		return true
 	}
-	skip := append(artists(a), artists(b)...)
-	tb := squash(cleanTitle(b.Title))
-	for _, p := range songNames(a.Title) {
-		q := squash(p)
-		if len([]rune(q)) < 4 {
+	x, y := keyOf(a), keyOf(b)
+next:
+	for _, q := range x.names {
+		if !strings.Contains(y.title, q) {
 			continue
 		}
-		isArtist := false
-		for _, x := range skip {
-			if strings.Contains(x, q) || strings.Contains(q, x) {
-				isArtist = true
+		for _, l := range [][]string{x.by, y.by} {
+			for _, n := range l {
+				if strings.Contains(n, q) || strings.Contains(q, n) {
+					continue next
+				}
 			}
 		}
-		if !isArtist && strings.Contains(tb, q) {
-			return true
-		}
+		return true
 	}
 	return false
 }

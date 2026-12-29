@@ -3,6 +3,7 @@ package main
 import (
 	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -108,6 +109,18 @@ func thaiOnly(s string) bool { return thai(s) && !latinRe.MatchString(s) }
 
 // whoSings คืนชื่อศิลปินของคลิป ว่างเมื่อไม่รู้จริง ดีกว่าเดาเป็นชื่อค่าย
 func whoSings(s Song) []string {
+	k := s.VID + "\x00" + s.Title + "\x00" + s.Channel
+	if w, ok := whoSeen.Load(k); ok {
+		return w.([]string)
+	}
+	w := readWho(s)
+	whoSeen.Store(k, w)
+	return w
+}
+
+var whoSeen sync.Map // คลิปหนึ่งถูกถามซ้ำหลายรอบต่อการแนะนำหนึ่งครั้ง
+
+func readWho(s Song) []string {
 	if w := readyWho[s.VID]; w != nil {
 		return w
 	}
