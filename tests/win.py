@@ -49,6 +49,9 @@ try:
     time.sleep(3);l=os.listdir(D);ok('ไม่เหลือไฟล์ค้าง '+str(l),sorted(l)==['PartyQueue-Chrome','PartyQueue.exe'])
     n=subprocess.run(['tasklist','/FI','IMAGENAME eq PartyQueue.exe','/FO','CSV','/NH'],capture_output=True,text=True).stdout.count('PartyQueue.exe');ok(f'เหลือโปรแกรมตัวเดียว ({n})',n==1)
     subprocess.run(['taskkill','/F','/IM','PartyQueue.exe'],capture_output=True);time.sleep(1);shutil.copy(W+'/v15.exe',EXE);start();ok('เปิดรุ่นเก่าแล้วอัปเดตเองตอนเปิด',ver('9.9')=='9.9')
+    # ไฟร์วอลล์: โฟลเดอร์มีช่องว่างและภาษาไทย อนุญาตเฉพาะโปรแกรมนี้ในวงเดียวกัน
+    q=subprocess.run([EXE,'--allow-wifi','8080']).returncode;z=subprocess.run(['powershell','-NoProfile','-Command',"[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-NetFirewallRule -DisplayName PartyQueue|%{$a=$_|Get-NetFirewallAddressFilter;$p=$_|Get-NetFirewallPortFilter;$x=$_|Get-NetFirewallApplicationFilter;\"$($_.Action) $($a.RemoteAddress) $($p.LocalPort) $($x.Program)\"}"],capture_output=True,text=True,encoding='utf-8').stdout.strip();ok('อนุญาตในไฟร์วอลล์ '+z,q==0 and z=='Allow LocalSubnet 8080 '+EXE)
+    subprocess.run(['powershell','-NoProfile','-Command','Remove-NetFirewallRule -DisplayName PartyQueue'])
     # หน้าต่างเดียว: รายงานตัวเป็นส่วนขยายรุ่นใหม่ แล้วสั่งเปิด ต้องได้ Chrome แบบแอปที่หน้า YouTube
     r=urllib.request.Request('http://localhost:8080/api/ext/hello',data=b'{"ver":"1.2"}',headers={'Content-Type':'application/json','Origin':'chrome-extension://eienkfalepagnhogjdgobeaghchmagdf'});ok('รับรายงานจากส่วนขยาย',bool(json.loads(urllib.request.urlopen(r).read())['ver']))
     call('/api/open',{'page':'control'});time.sleep(3)

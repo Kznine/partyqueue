@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -152,9 +153,19 @@ func (a *App) watchUpdates() {
 
 var tunnelRe = regexp.MustCompile(`https://[a-z0-9-]+\.trycloudflare\.com`)
 
+func (a *App) pubFail(why string, err error) {
+	log.Println("ลิงก์สาธารณะ:", why, err)
+	a.mu.Lock()
+	a.pubErr = why
+	a.mu.Unlock()
+}
+
 func (a *App) setPub(state, url string) {
 	a.mu.Lock()
 	a.st.Pub, a.pubURL = state, url
+	if state == "on" || state == "" {
+		a.pubErr = ""
+	}
 	a.changedLocked()
 	a.mu.Unlock()
 }
@@ -229,7 +240,7 @@ func (a *App) tunnel() {
 func (a *App) runTunnel(tcp bool) bool {
 	bin, err := a.tunnelBinary()
 	if err != nil {
-		log.Println("ลิงก์สาธารณะ:", err)
+		a.pubFail("ดาวน์โหลดตัวช่วยไม่สำเร็จ ตรวจอินเทอร์เน็ต VPN หรือแอนติไวรัส", err)
 		return false
 	}
 	cfg := filepath.Join(a.dir, "tunnel.yml") // ไฟล์ว่าง กันไปหยิบค่าของโปรแกรมอื่น
@@ -253,16 +264,19 @@ func (a *App) runTunnel(tcp bool) bool {
 	a.pubStop = stop
 	a.mu.Unlock()
 	if err := c.Start(); err != nil {
-		log.Println("ลิงก์สาธารณะ:", err)
+		a.pubFail("เปิดตัวช่วยไม่ได้ แอนติไวรัสอาจกั้นไว้", err)
 		return false
 	}
-	found, done := make(chan string, 1), make(chan struct{})
+	found, done, last := make(chan string, 1), make(chan struct{}), ""
 	go func() {
 		sc := bufio.NewScanner(out)
 		sc.Buffer(nil, 1<<20)
 		url := ""
 		for sc.Scan() {
 			t := sc.Text()
+			if strings.Contains(t, " ERR ") || strings.Contains(t, "failed") {
+				last = t // อ่านหลัง done ปิดแล้วเท่านั้น
+			}
 			if u := tunnelRe.FindString(t); u != "" && !strings.Contains(u, "//api.") && url == "" {
 				url = u
 			}
@@ -276,9 +290,10 @@ func (a *App) runTunnel(tcp bool) bool {
 		_ = c.Wait()
 		close(done)
 	}()
-	good := false
+	good, why := false, "ต่อ Cloudflare ไม่ได้ เครือข่ายหรือ VPN ของคอมอาจกั้นอยู่"
 	select {
 	case u := <-found:
+		why = "ได้ลิงก์แล้วแต่ยังเปิดไม่ได้ เครือข่ายหรือ VPN ของคอมอาจกั้นอยู่"
 		if good = a.reachable(ctx, u); good {
 			a.setPub("on", u)
 		} else {
@@ -289,6 +304,12 @@ func (a *App) runTunnel(tcp bool) bool {
 	case <-done:
 	}
 	<-done
+	if !good && a.publicOn() {
+		if strings.Contains(last, "429") || strings.Contains(last, "Too Many") {
+			why = "ขอลิงก์ถี่เกินไป Cloudflare ให้รอสักครู่"
+		}
+		a.pubFail(why, errors.New(last))
+	}
 	return good
 }
 

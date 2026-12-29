@@ -132,7 +132,12 @@ func (a *App) watchNet() {
 		n, vpn := a.netLocked()
 		if now := n.IP + vpn; now != was {
 			if was != "" {
+				a.lanIn = false
 				a.changedLocked()
+				select {
+				case a.doorKick <- struct{}{}:
+				default:
+				}
 			}
 			was = now
 		}

@@ -158,7 +158,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 <dialog id="help"><form method="dialog"><h2>ปุ่มลัด</h2><div class="keys"><kbd>Space</kbd><span>เล่นหรือหยุด</span><kbd>N</kbd><span>เพลงต่อไป</span><kbd>← →</kbd><span>ถอยหรือข้าม 10 วินาที</span><kbd>↑ ↓</kbd><span>เสียงดังหรือเบา</span><kbd>/</kbd><span>ไปช่องค้นหา</span><kbd>V</kbd><span>เปิดหรือปิดเสียงนักร้อง</span><kbd>L</kbd><span>เปิดหรือปิดเนื้อร้องบนทีวี</span><kbd>Ctrl Z</kbd><span>เลิกทำในคิว</span></div><button class="btn go">เข้าใจแล้ว</button></form></dialog>
 <script src="/assets/qrcode.js"></script>
 <script type="module">
-import { $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, ready, cats, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still, nye, festOn } from '/assets/app.js';
+import { fixDoor, $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, ready, cats, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still, nye, festOn } from '/assets/app.js';
 const PANEL = new URLSearchParams(location.search).get('panel') === '1', DOCK = PANEL && new URLSearchParams(location.search).get('dock') === '1', bg = backdrop(), mode = ownMode(), FULL = DOCK || new URLSearchParams(location.search).get('app') === '1', slim = FULL ? { matches: false } : matchMedia('(max-width:1180px)');
 setTimeout(() => { $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); }, PANEL || still() ? 120 : 850);
 await hostOnly('หน้าควบคุม');
@@ -291,9 +291,10 @@ function netPick(l, cur) {
 }
 const pubSw = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st.public, (v) => put('public', { on: v })); pubSw.style.width = '100%'; let pk = '';
 function pub() {
-  pubSw.draw(); const k = st.pub + st.url + st.public + st.vpn; if (k === pk) return; pk = k;
-  $('#pub').replaceChildren(pubSw, h('p', { class: 'sub' }, !st.public ? 'ปิดอยู่ แขกต้องต่อ Wi-Fi เดียวกับเครื่องหลัก เปิดแล้วจะได้ลิงก์ชั่วคราวผ่าน Cloudflare ใครมีลิงก์ก็เข้าห้องได้' : { on: 'พร้อมแล้ว ใครมีลิงก์นี้ก็เข้าห้องได้ ลิงก์เปลี่ยนใหม่ทุกครั้งที่เปิดโปรแกรม', starting: 'กำลังเปิดลิงก์ ครั้งแรกอาจใช้เวลาหลายนาทีเพราะต้องดาวน์โหลดตัวช่วยก่อน', error: 'ยังเปิดลิงก์ไม่ได้ กำลังลองใหม่ให้ ระหว่างนี้ใช้ Wi-Fi เดียวกันได้' }[st.pub] || ''),
+  pubSw.draw(); const k = st.pub + st.url + st.public + st.vpn + st.door + st.pubErr; if (k === pk) return; pk = k;
+  $('#pub').replaceChildren(pubSw, h('p', { class: 'sub' }, !st.public ? 'ปิดอยู่ แขกต้องต่อ Wi-Fi เดียวกับเครื่องหลัก เปิดแล้วจะได้ลิงก์ชั่วคราวผ่าน Cloudflare ใครมีลิงก์ก็เข้าห้องได้' : { on: 'พร้อมแล้ว ใครมีลิงก์นี้ก็เข้าห้องได้ ลิงก์เปลี่ยนใหม่ทุกครั้งที่เปิดโปรแกรม', starting: 'กำลังเปิดลิงก์ ครั้งแรกอาจใช้เวลาหลายนาทีเพราะต้องดาวน์โหลดตัวช่วยก่อน', error: (st.pubErr || 'ยังเปิดลิงก์ไม่ได้') + ' กำลังลองใหม่ให้' }[st.pub] || ''),
     ...(st.pub === 'on' ? [h('b', { style: 'overflow-wrap:anywhere;user-select:all' }, st.url), h('button', { class: 'btn', style: 'align-self:flex-start', onclick: async () => { try { await navigator.clipboard.writeText(st.url); toast('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย'); } catch { toast('คัดลอกไม่ได้ ลากเลือกที่ลิงก์แทน'); } } }, 'คัดลอกลิงก์ส่งให้เพื่อน')] : []),
+    ...(st.pub !== 'on' && st.door && st.vpn !== 'only' ? [h('p', { class: 'vpn', role: 'status' }, st.door === 'all' ? 'Windows ตั้งให้กั้นการเชื่อมต่อเข้าทั้งหมด เปิดสวิตช์ด้านบนแทนได้' : 'ไฟร์วอลล์ของ Windows กั้นมือถืออยู่ กดอนุญาตเฉพาะโปรแกรมนี้และเครื่องใน Wi-Fi เดียวกันได้'), ...(st.door === 'all' ? [] : [fixDoor()])] : []),
     ...(!st.public && st.vpn ? [h('p', { class: 'vpn', role: 'status' }, st.vpn === 'only' ? 'คอมเปิด VPN อยู่ แขกจะสแกนไม่ได้ ปิด VPN หรือเปิดสวิตช์ด้านบน' : 'คอมเปิด VPN อยู่ ถ้าแขกสแกนแล้วเปิดไม่ได้ ให้ปิด VPN หรือเปิดสวิตช์ด้านบน')] : []), nets);
   nets.replaceChildren(); if (!st.public) api('/api/settings').then((s) => netPick(s.nets, s.ip)).catch(() => {});
 }

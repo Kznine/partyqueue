@@ -271,6 +271,15 @@ export function lyricRoll(box, at = .5) {
     }
   };
 }
+// บอกใต้คิวอาร์ตามจริงว่ามือถือเข้าได้ไหม และต้องทำอะไร คืน [ข้อความสั้น, ข้อความยาว, เข้าไม่ได้]
+export function doorWay(st) {
+  if (st.pub === 'on') return ['ใช้เน็ตไหนก็ได้', 'เน็ตมือถือหรือ Wi-Fi ก็ได้', false];
+  const shut = st.vpn === 'only' ? ['ปิด VPN ที่คอมก่อน', 'ปิด VPN ที่คอมก่อน แล้วสแกนใหม่'] : st.door ? ['ไฟร์วอลล์กั้นอยู่', 'ไฟร์วอลล์ของ Windows กั้นมือถืออยู่'] : null;
+  if (st.public && st.pub !== 'error') return ['กำลังเปิดลิงก์', 'กำลังเปิดลิงก์ให้เข้าจากเน็ตไหนก็ได้ คิวอาร์จะเปลี่ยนเอง', !!shut];
+  if (st.public) return ['ลิงก์ยังไม่ขึ้น', (st.pubErr || 'ยังเปิดลิงก์ไม่ได้') + (shut ? ', ' + shut[1] : ' ระหว่างนี้ใช้ Wi-Fi เดียวกันได้'), !!shut];
+  return shut ? [...shut, true] : ['ต่อ Wi-Fi เดียวกัน', 'ต้องต่อ Wi-Fi เดียวกับเครื่องนี้', false];
+}
+export const fixDoor = () => h('button', { class: 'btn go', style: 'align-self:flex-start', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; toast('ถ้า Windows ถาม ให้กด ใช่', 6000); try { await api('/api/door/fix', {}); toast('อนุญาตแล้ว ลองสแกนใหม่ได้เลย', 5000); } catch (x) { toast(x.message, 7000); } b.disabled = false; } }, 'อนุญาตให้มือถือเข้า');
 export async function loadLyrics() { try { return await api('/api/lyrics'); } catch { return { status: 'none', lines: [], offset: 0 }; } }
 
 // ช่องค้นหา ใช้ทั้งมือถือแขกและหน้าควบคุม

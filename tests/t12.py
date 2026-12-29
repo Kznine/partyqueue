@@ -3,7 +3,7 @@ import subprocess,os,shutil,time,sys,base64,io
 from playwright.sync_api import sync_playwright
 shutil.rmtree('/tmp/kqd',ignore_errors=True)
 m=subprocess.Popen([sys.executable,'/home/claude/test/mock.py'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(.8)
-B='http://127.0.0.1:9900';E=dict(os.environ,KQ_DATA='/tmp/kqd',KQ_NO_BROWSER='1',KQ_API=B+'/api',KQ_OEMBED=B+'/oembed',KQ_IMG=B+'/img',KQ_LRC=B+'/lrc',KQ_GH=B+'/gh',NO_PROXY='*')
+B='http://127.0.0.1:9900';E=dict(os.environ,KQ_DATA='/tmp/kqd',KQ_NO_BROWSER='1',KQ_API=B+'/api',KQ_OEMBED=B+'/oembed',KQ_IMG=B+'/img',KQ_LRC=B+'/lrc',KQ_GH=B+'/gh',KQ_DOOR='/tmp/kqdoor',NO_PROXY='*');open('/tmp/kqdoor','w').close()
 # จำลองคอมที่เปิด VPN แบบ Keng: การ์ดอุโมงค์ 10.2.0.2/32 เป็นทางออกเน็ต
 def sh(x): return subprocess.run('sudo '+x,shell=True).returncode
 sh('ip tuntap add dev kqvpn mode tun');sh('ip addr add 10.2.0.2/32 dev kqvpn');sh('ip link set kqvpn up');sh('ip route add 8.8.8.8/32 dev kqvpn')
@@ -28,6 +28,13 @@ try:
     sh('ip link del kqvpn');[p.wait_for_timeout(500) for _ in range(40) if ST().get('vpn')];p.wait_for_timeout(700);st=ST();ok('ปิด VPN แล้วคิวอาร์เปลี่ยนเอง',st['url']==f"http://{s['ip']}:8080" and not st.get('vpn') and 'VPN' not in p.inner_text('#pub') and 'ปิด VPN' not in t.inner_text('body'))
     sh('ip tuntap add dev kqvpn mode tun');sh('ip addr add 10.2.0.2/32 dev kqvpn');sh('ip link set kqvpn up');sh('ip route add 8.8.8.8/32 dev kqvpn')
     p.evaluate('ip=>fetch("/api/settings/set",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({do:"ip",value:ip})})',s['ip']);[p.wait_for_timeout(500) for _ in range(40) if not ST().get('vpn')];ok('เปิด VPN กลางงานไม่แย่งคิวอาร์',ST()['url']==f"http://{s['ip']}:8080" and ST()['vpn']=='on')
+    # ไฟร์วอลล์กั้น: บอกบนทีวีและหน้าปาร์ตี้ กดอนุญาตแล้วหาย (ชุดทดสอบเปิดใหม่ เพราะรอบนี้มีเครื่องอื่นเข้าได้แล้ว)
+    a.kill();a.wait();open('/tmp/kqdoor','w').write('block');a=subprocess.Popen(['/tmp/kq'],env=E,stdout=lg,stderr=lg);time.sleep(2);p.goto(L+'/control?app=1');p.wait_for_timeout(1200);t.goto(L+'/tv');t.click('#begin');t.wait_for_timeout(1200)
+    p.click('#nav [data-k=ppl]');p.wait_for_timeout(700);ok('บอกว่าไฟร์วอลล์กั้น',ST()['door']=='block' and 'ไฟร์วอลล์ของ Windows กั้น' in p.inner_text('#pub') and 'ไฟร์วอลล์' in t.inner_text('body') and t.is_visible('#big button:text-is("อนุญาตให้มือถือเข้า")'));shot(p,'door');shot(t,'tvdoor')
+    t.click('#big button:text-is("อนุญาตให้มือถือเข้า")');t.wait_for_timeout(1500);ok('กดอนุญาตแล้วหาย',not ST().get('door') and not t.is_visible('#big button:text-is("อนุญาตให้มือถือเข้า")') and 'ไฟร์วอลล์' not in t.inner_text('#big'))
+    # ลิงก์สาธารณะไม่ขึ้น ต้องบอกเหตุผลบนทีวี ไม่ใช่บอกให้ต่อ Wi-Fi เฉย ๆ
+    a.kill();a.wait();open('/tmp/badtun','w').write('#!/bin/sh\nsleep 2\necho "2026 ERR failed to request quick Tunnel: 429 Too Many Requests" >&2\nexit 1\n');os.chmod('/tmp/badtun',0o755);a=subprocess.Popen(['/tmp/kq'],env=dict(E,KQ_TUNNEL='/tmp/badtun'),stdout=lg,stderr=lg);time.sleep(1.5);p.goto(L+'/control?app=1');p.wait_for_timeout(1000);t.goto(L+'/tv');t.click('#begin');t.wait_for_timeout(600)
+    p.evaluate('fetch("/api/settings/set",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({do:"public",on:true})})');t.wait_for_timeout(900);ok('ทีวีบอกว่ากำลังเปิดลิงก์','กำลังเปิดลิงก์' in t.inner_text('#big'));t.wait_for_timeout(2600);p.click('#nav [data-k=ppl]');p.wait_for_timeout(600);ok('บอกเหตุผลที่ลิงก์ไม่ขึ้น','ถี่เกินไป' in t.inner_text('#big') and 'ถี่เกินไป' in p.inner_text('#pub'));shot(t,'tverr')
     ok('ไม่มี error '+str(errs[:3]),not errs);b.close()
 finally: a.kill();m.kill();sh('ip link del kqvpn')
 print('FAILED',F[0])

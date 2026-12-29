@@ -80,7 +80,7 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 <dialog id="opts"><form method="dialog"><h2>แสงตามเสียงเพลง</h2><label for="mic">ฟังเสียงจาก</label><select id="mic"></select><div id="lvl" aria-hidden="true"><i></i></div><p id="lvt" role="status" style="font-weight:600"></p><p class="sub">เลือก MAONO AME2 ถ้ามีในรายการ หรือใช้ไมค์ของคอมก็ได้ เสียงใช้ขยับแสงเท่านั้น ไม่บันทึกและไม่ส่งออกไปไหน</p><button class="btn go">เสร็จแล้ว</button></form></dialog>
 <script src="/assets/qrcode.js"></script>
 <script type="module">
-import { $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, nye, festOn, sw, ctl, still, toast } from '/assets/app.js';
+import { doorWay, fixDoor, $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, nye, festOn, sw, ctl, still, toast } from '/assets/app.js';
 const MINI = new URLSearchParams(location.search).get('mini') === '1'; document.body.classList.toggle('mini', MINI);
 live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#scan').after(nye()); $('#idle>div').append(nye(true)); $('#why').before(nye()); } await hostOnly('จอทีวี');
 const id = (MINI ? 'mini-' : '') + Math.random().toString(36).slice(2, 12);
@@ -96,7 +96,7 @@ const sws = [sw('เสียงนักร้อง', () => st.vocalOn, (v) =>
 const ib = (n, l, f) => h('button', { class: 'ic', 'aria-label': l, onclick: f }, icon(n));
 $('#dock').append(playB, nextB, h('div', { style: 'flex:1' }), ...sws, mode, ib('gear', 'ตั้งค่าแสงตามเสียง', openOpts), ib('full', 'เต็มจอ', full));
 function full() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); }
-const anyNet = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st?.public, (v) => api('/api/settings/set', { do: 'public', on: v })); anyNet.style.cssText = 'width:100%;font-size:20px'; $('#net').append(anyNet);
+const anyNet = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st?.public, (v) => api('/api/settings/set', { do: 'public', on: v })); anyNet.style.cssText = 'width:100%;font-size:20px'; $('#net').append(anyNet); const doorB = ['#scan>div:last-child', '#big'].map((x) => { const b = fixDoor(); b.classList.add('sm'); b.style.marginTop = '8px'; b.hidden = true; $(x).append(b); return b; });
 let idleT; const wake = () => { document.body.classList.remove('quiet'); clearTimeout(idleT); idleT = setTimeout(() => { if (on && !$('#dock').matches(':focus-within')) document.body.classList.add('quiet'); }, 5000); };
 for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, wake); wake();
 const list = queueList($('.queue'), { canMove: () => true, move: (k, before) => api('/api/move', { key: k, before }), scroller: () => $('#qs') });
@@ -164,7 +164,7 @@ function draw() {
   if (on && !st.tv && performance.now() - claimed > 3000) { claimed = performance.now(); api('/api/tv', { do: 'start', tv: id }).catch(() => {}); } // โปรแกรมเพิ่งเปิดใหม่
   $('#start').hidden = on; $('#idle').hidden = !on || !!now; $('#stage').hidden = !now;
   if (st.url !== lastUrl) { lastUrl = st.url; $('#scan>div').replaceChildren(qr(st.url)); $('#big>div').replaceChildren(qr(st.url)); }
-  const net = st.pub === 'on'; $('#big p').textContent = net ? 'ใช้เน็ตไหนก็เข้าได้' : 'หรือพิมพ์ ' + st.url.replace('http://', ''); $('#big p:last-child').textContent = net ? 'เน็ตมือถือหรือ Wi-Fi ก็ได้' : st.pub === 'starting' ? 'กำลังเปิดลิงก์ให้เข้าจากเน็ตไหนก็ได้' : st.vpn === 'only' ? 'ปิด VPN ที่คอมก่อน แล้วสแกนใหม่' : 'ต้องต่อ Wi-Fi เดียวกับเครื่องนี้'; $('#scan .sub').textContent = net ? 'ใช้เน็ตไหนก็ได้' : st.vpn === 'only' ? 'ปิด VPN ที่คอมก่อน' : 'ต่อ Wi-Fi เดียวกัน'; anyNet.draw();
+  const net = st.pub === 'on', [way, more, shut] = doorWay(st), fix = st.door && !net && st.vpn !== 'only' && st.door !== 'all'; $('#big p').textContent = net ? 'ใช้เน็ตไหนก็เข้าได้' : 'หรือพิมพ์ ' + st.url.replace('http://', ''); $('#big p:last-of-type').textContent = more; $('#scan .sub').textContent = way; for (const x of ['#scan>div', '#big>div']) $(x).style.opacity = shut ? .25 : 1; doorB.forEach((b) => { b.hidden = !fix; }); anyNet.draw();
   playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 20), st.playing ? 'หยุด' : 'เล่น'); sws.forEach((s) => s.draw());
   $('#count').textContent = st.queue.length + ' เพลง'; $('#empty').hidden = st.queue.length > 0 || !!st.up; $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : [])); if (now) list.render(st.queue);
   tint(bg, now?.vid); $('#stage').classList.toggle('nolyr', !st.lyricsOn || ['none', 'loading'].includes(ly.status) || ly.key !== now?.key);

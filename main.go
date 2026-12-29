@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -73,8 +74,10 @@ type State struct {
 	AutoMood  string   `json:"autoMood"`
 	Up        *Song    `json:"up"` // เพลงที่จะเล่นต่อเองเมื่อคิวหมด
 	Ver       string   `json:"ver"`
-	Pub       string   `json:"pub"`           // ลิงก์สาธารณะ: ว่าง, starting, on, error
-	VPN       string   `json:"vpn,omitempty"` // on เน็ตของเครื่องผ่าน VPN, only ไม่มีที่อยู่อื่นให้มือถือเข้า
+	Pub       string   `json:"pub"`              // ลิงก์สาธารณะ: ว่าง, starting, on, error
+	VPN       string   `json:"vpn,omitempty"`    // on เน็ตของเครื่องผ่าน VPN, only ไม่มีที่อยู่อื่นให้มือถือเข้า
+	PubErr    string   `json:"pubErr,omitempty"` // เหตุผลที่ลิงก์สาธารณะยังไม่ขึ้น
+	Door      string   `json:"door,omitempty"`   // ไฟร์วอลล์กั้นมือถือ: block, none, all
 	Public    bool     `json:"public"`
 	NewVer    string   `json:"newVer"`
 	StopAfter bool     `json:"stopAfter"`
@@ -137,6 +140,9 @@ type App struct {
 	pubID    string
 	pubStop  func()
 	pubKick  chan struct{}
+	doorKick chan struct{}
+	lanIn    bool // มีมือถือในบ้านเข้ามาถึงแล้ว
+	pubErr   string
 	seq      int64
 	log      []event
 	wake     chan struct{}
@@ -216,7 +222,7 @@ func newApp(dir string) (*App, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	a := &App{dir: dir, dirty: make(chan struct{}, 1), subs: map[chan []byte]bool{}, lastAsk: map[string]time.Time{}, restart: make(chan struct{}, 1), pubKick: make(chan struct{}, 1), wake: make(chan struct{}), seq: time.Now().UnixMilli() * 1000, pubID: randHex(8)}
+	a := &App{dir: dir, dirty: make(chan struct{}, 1), subs: map[chan []byte]bool{}, lastAsk: map[string]time.Time{}, restart: make(chan struct{}, 1), pubKick: make(chan struct{}, 1), doorKick: make(chan struct{}, 1), wake: make(chan struct{}), seq: time.Now().UnixMilli() * 1000, pubID: randHex(8)}
 	a.st = State{Volume: 100, LyricsOn: true, LightOn: true, Mode: "dark", VocalOn: true, Playing: true}
 	var s saved
 	if readJSON(filepath.Join(dir, "state.json"), &s) == nil {
@@ -321,6 +327,7 @@ func (a *App) viewLocked() State {
 	s.Searches = max(0, searchLimit-a.usedLocked())
 	n, vpn := a.netLocked()
 	s.VPN = vpn
+	s.PubErr = a.pubErr
 	s.URL, s.Public = fmt.Sprintf("http://%s:%d", n.IP, a.port), a.cfg.Public
 	if s.Pub == "on" {
 		s.URL = a.pubURL
@@ -550,6 +557,7 @@ func (a *App) api(level int, method string, fn func(*ctx) (any, error)) http.Han
 		c := &ctx{r: r, w: w}
 		a.mu.Lock()
 		c.host = a.isHost(r)
+		a.lanLocked(r)
 		if g := a.guest(r); g != nil {
 			g.Seen = time.Now()
 			cp := *g
@@ -881,6 +889,7 @@ func (a *App) routes() http.Handler {
 		out["guests"], out["library"] = gs, a.yt.sources()
 		return out, nil
 	}))
+	m.HandleFunc("/api/door/fix", a.api(hostOnly, "POST", a.fixDoor))
 	m.HandleFunc("/api/settings/set", a.api(hostOnly, "POST", a.setSettings))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -1253,6 +1262,12 @@ func alreadyRunning() bool {
 }
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--allow-wifi" { // เปิดด้วยสิทธิ์ผู้ดูแลหลังเจ้าของงานกดอนุญาต ทำเรื่องเดียวแล้วจบ
+		if p, err := strconv.Atoi(os.Args[2]); err != nil || p < 1024 || p > 65535 || allowWiFi(p) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	// ต้องตอบก่อนยุ่งกับหน้าต่างดำ ไม่งั้นคำตอบไม่ถึงตัวติดตั้ง เมื่ออัปเดตซ้ำในรอบเดียวกัน
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println("PartyQueue " + version)
@@ -1308,6 +1323,7 @@ func main() {
 	go a.watchUpdates()
 	go a.tunnel()
 	go a.watchNet()
+	go a.watchDoor()
 	go a.yt.background()
 	if a.st.Now != nil {
 		go a.yt.prepareLyrics(*a.st.Now)
