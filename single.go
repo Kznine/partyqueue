@@ -100,7 +100,7 @@ func (y *YT) artistSongs(ch string) ([]Song, error) {
 			return nil, fail(409, "ใส่ YouTube API key ก่อนครับ")
 		}
 		ids, page := []string{}, ""
-		for range 4 {
+		for range 10 { // หน้าละ 50 คลิป ใช้โควตาทั่วไปหน้าละ 2 หน่วย
 			q := url.Values{"part": {"contentDetails"}, "playlistId": {"UU" + ch[2:]}, "maxResults": {"50"}}
 			if page != "" {
 				q.Set("pageToken", page)
@@ -125,7 +125,7 @@ func (y *YT) artistSongs(ch string) ([]Song, error) {
 		if err != nil {
 			return nil, err
 		}
-		c = cached{time.Now(), l}
+		c = cached{At: time.Now(), Songs: l}
 		y.mu.Lock()
 		y.cache[k] = c
 		y.remember(l)

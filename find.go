@@ -308,19 +308,24 @@ func sameAsk(q string) string {
 
 // cachedAskLocked หาผลค้นเดิมที่ยังใหม่พอ
 func (y *YT) cachedAskLocked(q string) (cached, bool) {
+	_, c, ok := y.findAskLocked(q)
+	return c, ok
+}
+
+func (y *YT) findAskLocked(q string) (string, cached, bool) {
 	if c, ok := y.cache[norm(q)]; ok && time.Since(c.At) < 7*24*time.Hour {
-		return c, true
+		return norm(q), c, true
 	}
 	want := sameAsk(q)
 	if want == "" {
-		return cached{}, false
+		return "", cached{}, false
 	}
 	for k, c := range y.cache {
 		if !strings.HasPrefix(k, "ch:") && time.Since(c.At) < 7*24*time.Hour && sameAsk(k) == want {
-			return c, true
+			return k, c, true
 		}
 	}
-	return cached{}, false
+	return "", cached{}, false
 }
 
 // ownSongsLocked คือเพลย์ลิสต์ เพลงที่ชอบ และเพลงที่เคยเล่นของเจ้าของงาน

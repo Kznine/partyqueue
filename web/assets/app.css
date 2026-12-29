@@ -85,6 +85,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .shot span{position:absolute;right:12px;bottom:12px;padding:2px 9px;border-radius:9px;background:rgba(20,5,40,.86);color:#fff;font-size:15px;font-weight:600}
 .cap{display:flex;gap:12px;align-items:flex-start;padding:10px 2px 0 4px}.cap>div{flex:1}.cap b{font-weight:600;font-size:18px;line-height:1.35}
 .cap .btn,.hit .btn{flex:none}
+.end{position:relative;display:grid;justify-items:center;padding:6px 0 18px}.end i{position:absolute;bottom:0;width:1px;height:1100px;pointer-events:none}.cards .mid{grid-column:1/-1;margin-top:6px}
 .cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -20px;padding:0 20px;scroll-padding:20px}
 .rail li{flex:none;width:208px;scroll-snap-align:start}.rail .shot{border-radius:22px}.rail b{display:block;margin-top:8px;font-weight:600;line-height:1.35}

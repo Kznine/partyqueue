@@ -228,7 +228,7 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 		}
 	}
 	for _, c := range y.cache {
-		group(c.Songs, 2.5)
+		group(c.page(1), 2.5) // หน้าลึก ๆ ไกลจากคำค้นแล้ว
 	}
 	for _, r := range ready {
 		l, on := []Song{}, false

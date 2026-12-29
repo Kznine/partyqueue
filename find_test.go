@@ -43,7 +43,7 @@ func TestFind(t *testing.T) {
 		t.Fatal(err)
 	}
 	y := a.yt
-	y.songs["xxxxxxxxxxx"] = cached{time.Now(), []Song{{VID: "xxxxxxxxxxx", Title: "หมุนไปกับฉัน - โซดาซ่า", Channel: "โซดาซ่า Official", Dur: 198}}}
+	y.songs["xxxxxxxxxxx"] = cached{At: time.Now(), Songs: []Song{{VID: "xxxxxxxxxxx", Title: "หมุนไปกับฉัน - โซดาซ่า", Channel: "โซดาซ่า Official", Dur: 198}}}
 	for _, c := range []struct{ q, title, fix, who string }{
 		{"คู่กัด", "คู่กัด", "", ""}, {"คูกัด", "คู่กัด", "", ""}, {"คู่กัดเบิร์ด", "คู่กัด", "", ""}, {"เบิร์ด คู่กัด", "คู่กัด", "", ""},
 		{"โลโซ", "", "", "LOSO"}, {"loso", "", "", "LOSO"}, {"บอดี้สแลม", "แสงสุดท้าย", "", "bodyslam"}, {"โลโซ ซมซาน", "ซมซาน", "", ""},
@@ -70,7 +70,7 @@ func TestFind(t *testing.T) {
 	}
 	for i := range 4000 { // เครื่องที่ใช้มานาน ต้องยังทันพิมพ์
 		id := "v" + strings.Repeat("0", 6) + string(rune('A'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676%26)) + "x"
-		y.songs[id] = cached{time.Now(), []Song{gmm(id, "เพลงทดสอบ "+id+" - วงทดสอบ "+id[8:])}}
+		y.songs[id] = cached{At: time.Now(), Songs: []Song{gmm(id, "เพลงทดสอบ "+id+" - วงทดสอบ "+id[8:])}}
 	}
 	y.find("คู่กัด", nil, 24)
 	at := time.Now()
@@ -84,7 +84,7 @@ func TestFind(t *testing.T) {
 
 func TestSameAsk(t *testing.T) {
 	a, _ := newApp(t.TempDir())
-	a.yt.cache[norm("เบิร์ด ธงไชย official mv")] = cached{time.Now(), []Song{}}
+	a.yt.cache[norm("เบิร์ด ธงไชย official mv")] = cached{At: time.Now(), Songs: []Song{}}
 	for q, want := range map[string]bool{"เบิร์ด ธงไชย": true, "ธงไชย เบิร์ด MV": true, "เบิรด ธงไชย": true, "เบิร์ด ธงไชย คาราโอเกะ": false, "เบิร์ด": false, "เพลง": false} {
 		if _, ok := a.yt.cachedAskLocked(q); ok != want {
 			t.Error(q, ok)
@@ -97,7 +97,7 @@ func TestRecommend(t *testing.T) {
 	y := a.yt
 	for _, s := range []Song{gmm("g1", "คู่กัด - เบิร์ด ธงไชย 【OFFICIAL MV】"), gmm("g2", "ต่อเวลา - เบิร์ด ธงไชย【OFFICIAL MV】"), gmm("g3", "เพลงใครไม่รู้ - นักร้องใหม่ 【OFFICIAL MV】"),
 		gmm("g4", "ฝากไว้ - เบิร์ด ธงไชย【OFFICIAL MV】"), gmm("g5", "เงียบ ๆ คนเดียว - เบิร์ด ธงไชย【OFFICIAL MV】")} {
-		y.songs[s.VID] = cached{time.Now(), []Song{s}}
+		y.songs[s.VID] = cached{At: time.Now(), Songs: []Song{s}}
 	}
 	now := y.songs["g1"].Songs[0]
 	a.st.Now = &now
@@ -195,7 +195,7 @@ func BenchmarkHome(b *testing.B) {
 	y := a.yt
 	for i := range 4000 {
 		id := "v" + strings.Repeat("0", 6) + string(rune('A'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676%26)) + "x"
-		y.songs[id] = cached{time.Now(), []Song{gmm(id, "เพลงทดสอบ "+id+" - วงทดสอบ "+id[8:])}}
+		y.songs[id] = cached{At: time.Now(), Songs: []Song{gmm(id, "เพลงทดสอบ "+id+" - วงทดสอบ "+id[8:])}}
 	}
 	n := gmm("g1", "คู่กัด - เบิร์ด ธงไชย")
 	a.st.Now = &n

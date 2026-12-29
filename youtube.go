@@ -31,6 +31,8 @@ var (
 type cached struct {
 	At    time.Time
 	Songs []Song
+	Next  string `json:",omitempty"` // รหัสหน้าถัดไปของ YouTube
+	Ends  []int  `json:",omitempty"` // จำนวนเพลงสะสมเมื่อจบแต่ละหน้า
 }
 
 type Source struct {
@@ -316,7 +318,7 @@ func (y *YT) details(ids []string, key string) ([]Song, error) {
 
 func (y *YT) remember(l []Song) {
 	for _, s := range l {
-		y.songs[s.VID] = cached{time.Now(), []Song{s}}
+		y.songs[s.VID] = cached{At: time.Now(), Songs: []Song{s}}
 	}
 }
 
@@ -332,20 +334,25 @@ func (y *YT) usable(l []Song) []Song {
 	return out
 }
 
-func (y *YT) search(q, who string) ([]Song, bool, error) {
-	k := norm(q)
+// lockFor คนค้นคำเดียวกันพร้อมกันจะเสียโควตาครั้งเดียว คืนมาแบบล็อกแล้ว
+func (y *YT) lockFor(k string) *sync.Mutex {
 	y.mu.Lock()
-	lock := y.flight[k] // คนค้นคำเดียวกันพร้อมกันจะเสียโควตาครั้งเดียว
+	lock := y.flight[k]
 	if lock == nil {
 		lock = &sync.Mutex{}
 		y.flight[k] = lock
 	}
 	y.mu.Unlock()
 	lock.Lock()
-	defer lock.Unlock()
+	return lock
+}
+
+func (y *YT) search(q, who string) ([]Song, bool, error) {
+	k := norm(q)
+	defer y.lockFor(k).Unlock()
 	y.mu.Lock()
 	if c, ok := y.cachedAskLocked(q); ok {
-		l := y.usable(c.Songs)
+		l := y.usable(c.page(1))
 		y.mu.Unlock()
 		return l, true, nil
 	}
@@ -366,30 +373,13 @@ func (y *YT) search(q, who string) ([]Song, bool, error) {
 	if err := y.a.spend(); err != nil {
 		return nil, false, err
 	}
-	var r struct {
-		Items []struct{ ID struct{ VideoID string } }
-	}
-	ask := q
-	if !askMixRe.MatchString(q) {
-		ask += noMix // ให้ YouTube ตัดคลิปรวมออกตั้งแต่ต้น จะได้เพลงเดี่ยวเต็ม 50 ผล
-	}
-	v := url.Values{"part": {"id"}, "type": {"video"}, "q": {ask}, "maxResults": {"50"}, "videoEmbeddable": {"true"}, "videoSyndicated": {"true"}, "regionCode": {"TH"}, "relevanceLanguage": {"th"}}
-	if err := y.get("/search", v, key, &r); err != nil {
-		return nil, false, err
-	}
-	ids := []string{}
-	for _, i := range r.Items {
-		if vidRe.MatchString(i.ID.VideoID) {
-			ids = append(ids, i.ID.VideoID)
-		}
-	}
-	l, err := y.details(ids, key)
+	l, next, err := y.ask(q, "", key)
 	if err != nil {
 		return nil, false, err
 	}
 	y.mu.Lock()
 	defer y.mu.Unlock()
-	y.cache[k] = cached{time.Now(), l}
+	y.cache[k] = cached{time.Now(), l, next, []int{len(l)}}
 	y.remember(l)
 	y.saveLocked()
 	return y.usable(l), false, nil
@@ -514,7 +504,7 @@ func (y *YT) popular() []Song {
 		}
 	}
 	y.mu.Lock()
-	y.pop = cached{time.Now(), l}
+	y.pop = cached{At: time.Now(), Songs: l}
 	y.remember(l)
 	y.saveLocked()
 	y.mu.Unlock()

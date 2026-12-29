@@ -292,7 +292,8 @@ export function ready() {
 export const cats = (l, open) => h('div', { class: 'moods' }, l.map((c) => h('button', { 'data-cat': c.id, style: `background:linear-gradient(120deg,${c.bg});color:${c.fg}`, onclick: () => open(c) }, h('b', {}, c.name), h('span', {}, c.songs.length + ' เพลง'))));
 export function searchView(root, { host, flyTo }) {
   const input = h('input', { type: 'search', id: 'find', enterkeyhint: 'search', autocomplete: 'off', placeholder: 'ค้นหาใน YouTube หรือวางลิงก์', 'aria-label': 'ค้นหาใน YouTube หรือวางลิงก์' });
-  const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = '', last = null, home = null;
+  const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = '', last = null, home = null, watch = null, moved = false;
+  document.addEventListener('scroll', () => { moved = true; }, { capture: true, passive: true });
   root.classList.add('search'); root.append(h('div', { class: 'find' }, input, icon('search', 22)), out);
   const btns = new Set();
   const paint = (b) => { const st = live.st || { queue: [] }, v = b.vid, inq = st.queue.some((q) => q.vid === v), now = st.now?.vid === v; b.disabled = inq || now; b.textContent = now ? 'กำลังเล่น' : inq ? 'อยู่ในคิว' : 'เพิ่ม'; };
@@ -326,14 +327,33 @@ export function searchView(root, { host, flyTo }) {
     show(home());
   }
   function results() {
-    const LIVE = /แสดงสด|บันทึกสด|คอนเสิร์ต|concert|\blive\b/i, COVER = /\bcover|คัฟเวอร์|reaction/i, kind = { '': () => true, kara: (s) => s.kara, live: (s) => !s.kara && LIVE.test(s.title), orig: (s) => !s.kara && !LIVE.test(s.title) && !COVER.test(s.title) };
-    const n = (k) => last.songs.filter(kind[k]).length, l = only === 'mix' ? last.mix : last.songs.filter(kind[only]);
-    show(h('div', { class: 'chips' }, last.name && h('button', { class: 'btn sm go', onclick: () => { last = null; drawHome(); }, 'aria-label': 'ปิด ' + last.name }, last.name, icon('x', 16)),
-      ...[['ทั้งหมด', ''], n('orig') > 0 && n('orig') < last.songs.length && ['ต้นฉบับ', 'orig'], !last.artist && ['คาราโอเกะ', 'kara'], n('live') > 0 && ['แสดงสด', 'live'], last.mix.length > 0 && [`คลิปรวมเพลง ${last.mix.length}`, 'mix']].filter(Boolean).map(([t, v]) => h('button', { class: 'btn sm' + (only === v ? ' on' : ''), 'aria-pressed': String(only === v), onclick: () => { only = v; results(); } }, t))),
-    last.local && note(last.local + ' ตอนนี้แสดงเพลงที่มีในเครื่อง เพิ่มเข้าคิวได้ตามปกติ'),
-    l.length ? h('ul', { class: 'cards' }, l.map((s, i) => h('li', { class: 'card', style: `animation-delay:${Math.min(i, 8) * 60}ms` }, shot(s), h('div', { class: 'cap' }, h('div', {}, h('b', { class: 'two' }, s.title), h('div', { class: 'sub' }, s.chId ? h('button', { class: 'chan', 'aria-label': 'ดูเพลงทั้งหมดของ ' + s.channel, onclick: () => artist(s) }, s.channel) : s.channel, s.views ? ', ' + views(s.views) : '')), host && add(s, true), add(s)))))
-      : note(only ? 'ไม่มีคลิปคาราโอเกะในผลชุดนี้' : 'ไม่พบเพลงนี้ใน YouTube ลองพิมพ์ให้สั้นลง หรือวางลิงก์คลิป', only && !last.local && h('button', { class: 'btn go', style: 'margin-top:14px', onclick: () => run(last.q + ' คาราโอเกะ') }, 'ค้นแบบคาราโอเกะ')),
-    l.length > 0 && !last.local && h('p', { class: 'sub', style: 'text-align:center' }, 'ผลการค้นหาจาก YouTube'));
+    const LIVE = /แสดงสด|บันทึกสด|คอนเสิร์ต|concert|\blive\b/i, COVER = /\bcover|คัฟเวอร์|reaction/i, KARA = /คาราโอเกะ|karaoke|แสดงสด/i, kind = { '': () => true, kara: (s) => s.kara, live: (s) => !s.kara && LIVE.test(s.title), orig: (s) => !s.kara && !LIVE.test(s.title) && !COVER.test(s.title) };
+    const cur = last, mine = () => cur === last && ul.isConnected, pool = () => only === 'mix' ? cur.mix : cur.songs.filter((s) => s.head ? !only : kind[only](s)), songs = (l) => l.filter((s) => !s.head).length;
+    const n = (k) => cur.songs.filter((s) => !s.head && kind[k](s)).length, bar = h('div', { class: 'chips' }), end = h('div', { class: 'end' }), eye = h('i', { 'aria-hidden': 'true' }), ul = h('ul', { class: 'cards' }); let at = 0, busy = false, stuck = false;
+    const chips = () => bar.replaceChildren(...[cur.name && h('button', { class: 'btn sm go', onclick: () => { last = null; drawHome(); }, 'aria-label': 'ปิด ' + cur.name }, cur.name, icon('x', 16)),
+      ...[['ทั้งหมด', ''], n('orig') > 0 && n('orig') < n('') && ['ต้นฉบับ', 'orig'], !cur.artist && ['คาราโอเกะ', 'kara'], n('live') > 0 && ['แสดงสด', 'live'], cur.mix.length > 0 && [`คลิปรวมเพลง ${cur.mix.length}`, 'mix']].filter(Boolean).map(([t, v]) => h('button', { class: 'btn sm' + (only === v ? ' on' : ''), 'aria-pressed': String(only === v), onclick: () => { only = v; results(); } }, t))].filter(Boolean));
+    const card = (s, i) => s.head ? h('li', { class: 'mid' }, h('h2', {}, s.head)) : h('li', { class: 'card', style: `animation-delay:${Math.min(i, 8) * 60}ms` }, shot(s), h('div', { class: 'cap' }, h('div', {}, h('b', { class: 'two' }, s.title), h('div', { class: 'sub' }, s.chId ? h('button', { class: 'chan', 'aria-label': 'ดูเพลงทั้งหมดของ ' + s.channel, onclick: () => artist(s) }, s.channel) : s.channel, s.views ? ', ' + views(s.views) : '')), host && add(s, true), add(s)));
+    const paging = () => cur.next > 0 && (!only || only === 'orig' || KARA.test(cur.q)); // ตัวกรองคาราโอเกะและแสดงสด ค้นใหม่ตรง ๆ ได้ผลมากกว่าไล่ทีละหน้า
+    const btn = (t, f) => h('button', { class: 'btn', onclick: f }, t);
+    // เติมทีละ 20 เพลงเมื่อเลื่อนใกล้ถึงท้าย หน้าที่ใช้โควตาจะโหลดเองต่อเมื่อเลื่อนลงมาจริง
+    const grow = () => { const l = pool(), x = l.slice(at, at + 20); ul.append(...x.map(card)); at += x.length; foot(); };
+    const foot = () => {
+      const more = at < pool().length; watch.unobserve(eye); end.replaceChildren(...[eye, ...(more ? [] : busy ? [h('p', { class: 'sub', role: 'status' }, 'กำลังโหลดเพิ่ม')] : cur.note ? [h('p', { class: 'sub' }, cur.note)]
+        : paging() ? [btn('โหลดเพิ่ม', load)] : (only === 'kara' || only === 'live') && !cur.local && !cur.artist ? [btn(only === 'kara' ? 'หาคาราโอเกะเพิ่ม' : 'หาแสดงสดเพิ่ม', () => run(cur.q + (only === 'kara' ? ' คาราโอเกะ' : ' แสดงสด')))]
+        : at ? [h('p', { class: 'sub' }, `ครบแล้ว ${songs(pool())} เพลง`)] : []), !cur.local && at > 0 && h('p', { class: 'sub' }, 'ผลการค้นหาจาก YouTube')].filter(Boolean)); if (more || !stuck && paging()) watch.observe(eye);
+    };
+    const load = async () => {
+      if (busy || !mine()) return; busy = true; const had = songs(pool()), free = cur.free; foot();
+      try {
+        const r = await api('/api/search?page=' + cur.next + '&q=' + encodeURIComponent(cur.q)); if (cur !== last) return;
+        const seen = new Set([...cur.songs, ...cur.mix].map((s) => s.vid)), fresh = (l) => (l || []).filter((s) => !seen.has(s.vid) && seen.add(s.vid)), l = fresh(r.songs);
+        if (l.length && r.head) cur.songs.push({ head: r.head }); if (l.length && !r.head && cur.songs.some((s) => s.head) && !cur.back) { cur.back = true; cur.songs.push({ head: 'ผลจาก YouTube ต่อ' }); }
+        cur.songs.push(...l); cur.mix.push(...fresh(r.mix)); cur.next = r.next; cur.free = r.free; cur.note = r.note || ''; if (!free) { moved = false; stuck = songs(pool()) - had < 6; }
+      } catch (e) { stuck = true; toast(e.message, 4500); }
+      busy = false; if (mine()) { chips(); grow(); }
+    };
+    watch?.disconnect(); watch = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting) || !mine()) return; if (at < pool().length) grow(); else if (paging() && !stuck && (cur.free || moved)) load(); });
+    chips(); show(bar, cur.local && note(cur.local + ' ตอนนี้แสดงเพลงที่มีในเครื่อง เพิ่มเข้าคิวได้ตามปกติ'), ul, !pool().length && !paging() && note(only ? 'ไม่มีแบบนี้ในผลชุดนี้' : 'ไม่พบเพลงนี้ใน YouTube ลองพิมพ์ให้สั้นลง หรือวางลิงก์คลิป'), end); grow();
   }
   // หมวดพร้อมใช้: สลับหมวดได้จากแถบบน เพลงขึ้นทันที
   function category(c, all) {
@@ -346,7 +366,7 @@ export function searchView(root, { host, flyTo }) {
   async function run(q, name) {
     q = q.trim(); if (!q) return; clearTimeout(timer); const me = ++turn; only = ''; if (!name) input.value = q; input.blur();
     show(h('div', { role: 'status', 'aria-label': 'กำลังค้นหาใน YouTube', class: 'cards' }, [0, 1, 2].map((i) => h('div', { class: 'ghost', style: `animation-delay:${i * .2}s` }, h('div', { class: 'shot' })))));
-    try { const r = await api('/api/search?q=' + encodeURIComponent(q)); if (me !== turn) return; last = { songs: r.songs, mix: r.mix || [], q, name, local: r.local }; results(); }
+    try { const r = await api('/api/search?q=' + encodeURIComponent(q)); if (me !== turn) return; last = { songs: r.songs, mix: r.mix || [], q, name, local: r.local, next: r.next || 0, free: r.free }; moved = false; results(); }
     catch (e) { if (me === turn) show(note(e.message, h('button', { class: 'btn', style: 'margin-top:14px', onclick: () => run(q, name) }, 'ลองอีกครั้ง'))); }
   }
   // เพลงทั้งหมดจากช่องของศิลปิน

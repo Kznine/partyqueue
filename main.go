@@ -756,30 +756,29 @@ func (a *App) routes() http.Handler {
 			}
 			return map[string]any{"songs": []Song{s}, "link": true}, nil
 		}
-		list, cached, err := a.yt.search(q, c.id)
+		if n, _ := strconv.Atoi(c.r.URL.Query().Get("page")); n > 1 {
+			return a.yt.morePage(q, n, c.host)
+		}
+		p, err := a.yt.firstPage(q, c.id)
 		if err != nil { // โควตาหมดหรือเน็ตหลุด ยังเลือกเพลงที่มีในเครื่องได้
-			if f := a.yt.find(q, nil, 30); len(f.Songs) > 0 {
+			if f := a.yt.find(q, nil, 100); len(f.Songs) > 0 {
 				return map[string]any{"songs": f.Songs, "mix": []Song{}, "local": err.Error()}, nil
 			}
 			return nil, err
 		}
-		if askMixRe.MatchString(q) { // ตั้งใจหาคลิปรวม ก็ให้เห็น
-			return map[string]any{"songs": list, "cached": cached}, nil
-		}
-		one, mix := singles(list)
-		return map[string]any{"songs": tidy(one, q), "mix": mix, "cached": cached}, nil
+		return p, nil
 	}))
 	m.HandleFunc("/api/artist", a.api(member, "GET", func(c *ctx) (any, error) {
 		l, err := a.yt.artistSongs(c.r.URL.Query().Get("ch"))
 		return map[string]any{"songs": l}, err
 	}))
 	m.HandleFunc("/api/suggest", a.api(member, "GET", func(c *ctx) (any, error) {
-		q, own, n := c.r.URL.Query(), []Song{}, 24
+		q, own, n := c.r.URL.Query(), []Song{}, 60
 		if c.host && q.Get("own") != "" {
 			a.mu.Lock()
 			own = a.ownSongsLocked()
 			a.mu.Unlock()
-			n = 60
+			n = 200
 		}
 		return a.yt.find(cleanText(q.Get("q"), 120), own, n), nil
 	}))
