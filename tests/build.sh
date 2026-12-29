@@ -1,0 +1,1 @@
+cd /home/claude/app && go vet . && go build -race -o /tmp/kq . && sed -i 's/version = "1.5"/version = "9.9"/' update.go && go build -o /tmp/kq2 . ; sed -i 's/version = "9.9"/version = "1.5"/' update.go

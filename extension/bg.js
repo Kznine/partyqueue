@@ -1,0 +1,25 @@
+// คลิกขวาที่คลิปใน YouTube แล้วส่งเข้าคิว ไม่ได้แก้หน้าเว็บ YouTube
+const HOME = 'http://localhost:8080';
+const WATCH = ['https://www.youtube.com/watch*', 'https://www.youtube.com/shorts/*', 'https://music.youtube.com/watch*', 'https://youtu.be/*'];
+const LISTS = ['https://www.youtube.com/playlist*', 'https://music.youtube.com/playlist*'];
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() => {
+  const add = (id, title, contexts, extra) => chrome.contextMenus.create({ id, title, contexts, ...extra });
+  add('add', 'เพิ่มเข้าคิว', ['link'], { targetUrlPatterns: WATCH }); add('next', 'เล่นเป็นเพลงถัดไป', ['link'], { targetUrlPatterns: WATCH }); add('list', 'ใส่ทั้งเพลย์ลิสต์ลงคิว', ['link'], { targetUrlPatterns: LISTS });
+  add('padd', 'เพิ่มคลิปนี้เข้าคิว', ['page', 'video'], { documentUrlPatterns: WATCH }); add('pnext', 'เล่นคลิปนี้เป็นเพลงถัดไป', ['page', 'video'], { documentUrlPatterns: WATCH }); add('plist', 'ใส่ทั้งเพลย์ลิสต์ลงคิว', ['page'], { documentUrlPatterns: LISTS });
+}));
+const idOf = (url) => { try { const u = new URL(url); const v = u.hostname === 'youtu.be' ? u.pathname.slice(1, 12) : u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/) || [])[1] || ''; return /^[\w-]{11}$/.test(v) ? v : ''; } catch { return ''; } };
+let clear;
+function badge(text, color, title) { chrome.action.setBadgeText({ text }); chrome.action.setBadgeBackgroundColor({ color }); chrome.action.setTitle({ title }); clearTimeout(clear); clear = setTimeout(() => { chrome.action.setBadgeText({ text: '' }); chrome.action.setTitle({ title: 'เปิดแถบคิวเพลง' }); }, 3500); }
+async function send(path, body) {
+  try {
+    const r = await fetch(HOME + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'ทำไม่สำเร็จ'); badge('✓', '#1E9E5A', 'เรียบร้อย'); return true;
+  } catch (e) { badge('!', '#D92565', e.message === 'Failed to fetch' ? 'เปิดโปรแกรม PartyQueue ก่อน' : e.message); return false; }
+}
+const addClip = (url, next) => { const vid = idOf(url); return vid ? send('/api/add', { vid, next }) : badge('!', '#D92565', 'หน้านี้ไม่ใช่คลิป YouTube'); };
+chrome.contextMenus.onClicked.addListener((i) => {
+  const page = i.menuItemId.startsWith('p'), what = page ? i.menuItemId.slice(1) : i.menuItemId, url = page ? i.pageUrl : i.linkUrl;
+  if (what === 'list') { badge('…', '#8F2BD9', 'กำลังดึงเพลย์ลิสต์'); send('/api/settings/set', { do: 'queueList', value: url }); } else addClip(url, what === 'next');
+});
+chrome.commands.onCommand.addListener(async (c, tab) => { if (c === 'add') addClip(tab?.url || '', false); if (c === 'play') send('/api/ctl', { do: 'toggle' }); if (c === 'next') send('/api/ctl', { do: 'next' }); });

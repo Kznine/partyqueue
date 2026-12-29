@@ -1,0 +1,1 @@
+cd /home/claude/test; for f in "$@"; do pkill -9 -f mock.py; pkill -9 -x kq; pkill -9 -x kq2; pkill -9 -f edge.py; sleep 1; echo "== $f"; timeout 200 python3 $f.py > /tmp/$f.out 2>&1; grep -c ^PASS /tmp/$f.out; grep -aE "^FAIL|Error|waiting for loc|line [0-9]+, in <mod|intercepts" /tmp/$f.out | sort -u | cut -c1-330|head -12; done

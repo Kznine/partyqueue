@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "คิวเพลงปาร์ตี้",
+  "version": "1.0",
+  "description": "ส่งคลิป YouTube เข้าคิวเพลง และคุมงานจากแถบข้าง",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm/2RLS2oTt28aYrHqL9onlH7EwIcha7nxQ7wn6t7W5f4SjarIbghF/39++BJTkU0MF1XMkx/hZjmgDkOs2CTTM17Lve8AIfwAhW1pn3JrtdH7Gx+CsKs6uM2BGFq00pIfMKLz3XSnFiMLYap+de0bivMv7fHmBvgUibAiREcH8q/2tSHXqasyAAApyQkbxO89pEvO/eAko8/N/v7N7bbs0dLiYhNZdWWIl0Z2WBB5yJtttnhBlpvvqopdHdMH1p/g6h7foi6wsfTJdra99CFTtfWPGV/qjZTNzbkjtvdfjBIpn0fJN6/F4EQuuyoKlPfwynZwyj/HYsoEz1s/hue0QIDAQAB",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "permissions": [
+    "sidePanel",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "http://localhost/*",
+    "https://www.youtube.com/*",
+    "https://music.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "action": {
+    "default_title": "เปิดแถบคิวเพลง",
+    "default_icon": {
+      "48": "icon48.png"
+    }
+  },
+  "commands": {
+    "add": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "เพิ่มคลิปที่เปิดอยู่เข้าคิว"
+    },
+    "play": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "เล่นหรือหยุดบนจอทีวี"
+    },
+    "next": {
+      "suggested_key": {
+        "default": "Alt+Shift+N"
+      },
+      "description": "ข้ามไปเพลงต่อไป"
+    }
+  }
+}

@@ -16,6 +16,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,6 +43,7 @@ type Song struct {
 	Cat     string   `json:"cat,omitempty"`
 	Genre   []string `json:"genre,omitempty"`
 	Why     string   `json:"why,omitempty"`
+	At      int64    `json:"at,omitempty"`
 	By      string   `json:"by,omitempty"`
 	ByID    string   `json:"byId,omitempty"`
 }
@@ -73,6 +75,9 @@ type State struct {
 	Pub       string   `json:"pub"` // ลิงก์สาธารณะ: ว่าง, starting, on, error
 	Public    bool     `json:"public"`
 	NewVer    string   `json:"newVer"`
+	StopAfter bool     `json:"stopAfter"`
+	StopAt    int64    `json:"stopAt"`
+	Undo      string   `json:"undo"`
 	Ratio     float64  `json:"ratio"` // สัดส่วนของคลิปที่กำลังเล่น
 }
 
@@ -99,6 +104,8 @@ type Config struct {
 	AutoUsed     int
 	Public       bool
 	NoAutoUpdate bool
+	Sets         []Set
+	ExtSeen      time.Time
 }
 
 type Play struct {
@@ -122,6 +129,8 @@ type App struct {
 	lastAsk  map[string]time.Time
 	yt       *YT
 	pubURL   string
+	undoQ    []Song
+	extPath  string
 	pubID    string
 	pubStop  func()
 	pubKick  chan struct{}
@@ -225,7 +234,7 @@ func newApp(dir string) (*App, error) {
 	if a.st.Alts == nil {
 		a.st.Alts = []string{}
 	}
-	a.st.TV, a.st.Pub, a.st.NewVer = "", "", ""
+	a.st.TV, a.st.Pub, a.st.NewVer, a.st.Undo = "", "", "", ""
 	if a.st.AutoBy == "" {
 		a.st.AutoBy = "mix"
 	}
@@ -372,6 +381,7 @@ func (a *App) tickLocked() map[string]any {
 
 func (a *App) nextLocked() {
 	if n := a.st.Now; n != nil {
+		n.At = time.Now().UnixMilli()
 		a.history = append(a.history, *n)
 		if len(a.history) > 200 {
 			a.history = a.history[len(a.history)-200:]
@@ -441,6 +451,9 @@ func localName(r *http.Request) bool {
 }
 
 func (a *App) isHost(r *http.Request) bool {
+	if fromExt(r) || ownPage(r) {
+		return true
+	}
 	c, err := r.Cookie("kq_host")
 	return err == nil && subtle.ConstantTimeCompare([]byte(c.Value), []byte(a.cfg.HostToken)) == 1
 }
@@ -503,7 +516,7 @@ func (a *App) api(level int, method string, fn func(*ctx) (any, error)) http.Han
 			return
 		}
 		if method == "POST" { // กันเว็บอื่นแอบสั่ง
-			if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host && o != "https://"+r.Host {
+			if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host && o != "https://"+r.Host && !fromExt(r) {
 				write(403, map[string]string{"error": "origin"})
 				return
 			}
@@ -587,6 +600,13 @@ func (a *App) routes() http.Handler {
 			if err != nil {
 				http.NotFound(w, r)
 				return
+			}
+			if name == "control.html" && r.URL.Query().Get("panel") == "1" && remoteLoopback(r) && localName(r) {
+				w.Header().Del("X-Frame-Options") // ให้เฉพาะส่วนขยายของเราฝังได้
+				w.Header().Set("Content-Security-Policy", "frame-ancestors "+extOrigin)
+				a.mu.Lock()
+				a.cfg.ExtSeen = time.Now()
+				a.mu.Unlock()
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-cache")
@@ -735,12 +755,15 @@ func (a *App) routes() http.Handler {
 				g.Added++
 			}
 		}
-		if a.st.Now == nil {
+		if a.st.Now == nil && len(a.st.Queue) == 0 {
 			a.startLocked(s)
 		} else if in.Next && c.host {
 			a.st.Queue = append([]Song{s}, a.st.Queue...)
 		} else {
 			a.st.Queue = append(a.st.Queue, s)
+		}
+		if a.st.Now == nil {
+			a.nextLocked()
 		}
 		a.toastLocked("%s เพิ่ม %s", c.name, s.Title)
 		go a.yt.prepareLyrics(s) // หาเนื้อไว้ก่อนถึงคิว
@@ -761,6 +784,7 @@ func (a *App) routes() http.Handler {
 		if !c.host && a.st.Queue[i].ByID != c.id {
 			return nil, fail(403, "เอาออกได้เฉพาะเพลงที่คุณเพิ่ม")
 		}
+		a.undoLocked("เอาเพลงออก")
 		a.st.Queue = append(append([]Song{}, a.st.Queue[:i]...), a.st.Queue[i+1:]...)
 		if len(a.st.Queue) == 0 && a.st.Up == nil && a.st.Now != nil {
 			a.autoDirtyLocked()
@@ -802,6 +826,9 @@ func (a *App) routes() http.Handler {
 
 	// ควบคุมทั้งหมด (เจ้าของงาน)
 	m.HandleFunc("/api/ctl", a.api(hostOnly, "POST", a.control))
+	m.HandleFunc("/api/sets", a.api(hostOnly, "GET", a.setsGet))
+	m.HandleFunc("/api/sets/do", a.api(hostOnly, "POST", a.setsDo))
+	m.HandleFunc("/api/ext/open", a.api(hostOnly, "POST", a.openExt))
 	m.HandleFunc("/api/open", a.api(hostOnly, "POST", a.openWindow))
 	m.HandleFunc("/api/tv", a.api(hostOnly, "POST", a.tvReport))
 	m.HandleFunc("/api/lyrics", a.api(anyone, "GET", func(c *ctx) (any, error) { return a.yt.lyricsView(), nil }))
@@ -814,7 +841,7 @@ func (a *App) routes() http.Handler {
 				gs = append(gs, *g)
 			}
 		}
-		out := map[string]any{"pin": a.cfg.PIN, "hasKey": a.cfg.APIKey != "", "used": a.usedLocked(), "limit": searchLimit, "ip": a.ipLocked(), "ips": localIPs(), "port": a.port, "ver": version, "autoUpdate": !a.cfg.NoAutoUpdate, "moods": moods, "local": remoteLoopback(c.r) && localName(c.r)}
+		out := map[string]any{"pin": a.cfg.PIN, "hasKey": a.cfg.APIKey != "", "used": a.usedLocked(), "limit": searchLimit, "ip": a.ipLocked(), "ips": localIPs(), "port": a.port, "ver": version, "ext": time.Since(a.cfg.ExtSeen) < 30*24*time.Hour, "extPath": a.extPath, "autoUpdate": !a.cfg.NoAutoUpdate, "moods": moods, "local": remoteLoopback(c.r) && localName(c.r)}
 		a.mu.Unlock()
 		sort.Slice(gs, func(i, j int) bool { return gs[i].Seen.After(gs[j].Seen) })
 		out["guests"], out["library"] = gs, a.yt.sources()
@@ -851,9 +878,16 @@ func (a *App) control(c *ctx) (any, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.toolLocked(in.Do, in.On, in.Value) {
+		a.changedLocked()
+		return nil, nil
+	}
 	switch in.Do {
 	case "play":
 		a.st.Playing = in.On
+		if in.On && a.st.Now == nil {
+			a.nextLocked()
+		}
 	case "next":
 		a.nextLocked()
 	case "restart":
@@ -892,6 +926,7 @@ func (a *App) control(c *ctx) (any, error) {
 	case "lockAdd":
 		a.st.LockAdd = in.On
 	case "clear":
+		a.undoLocked("ล้างคิว")
 		a.st.Queue = []Song{}
 		if a.st.Now != nil {
 			a.autoDirtyLocked()
@@ -987,7 +1022,14 @@ func (a *App) tvReport(c *ctx) (any, error) {
 			a.changedLocked()
 		}
 	case "ended":
-		a.nextLocked()
+		if a.stopDueLocked() {
+			n := *a.st.Now
+			n.At = time.Now().UnixMilli()
+			a.history, a.st.Now = append(a.history, n), nil
+			a.toastLocked("จบงานตามที่ตั้งไว้ กดเล่นเมื่ออยากต่อ")
+		} else {
+			a.nextLocked()
+		}
 		a.changedLocked()
 	case "error":
 		if !a.st.VocalOn && len(a.st.Alts) > 0 {
@@ -1064,6 +1106,19 @@ func (a *App) setSettings(c *ctx) (any, error) {
 		}
 		time.AfterFunc(600*time.Millisecond, func() { a.restart <- struct{}{} })
 		return nil, nil
+	case "queueList":
+		u, err := url.Parse(in.Value)
+		if err != nil || u.Query().Get("list") == "" {
+			return nil, fail(400, "ไม่พบเพลย์ลิสต์ในลิงก์นี้")
+		}
+		id := u.Query().Get("list")
+		if strings.HasPrefix(id, "RD") || id == "WL" || id == "LL" {
+			return nil, fail(409, "มิกซ์อัตโนมัติ ดูภายหลัง และเพลงที่ถูกใจ YouTube ไม่ให้โปรแกรมอื่นดึง เพิ่มทีละคลิปแทน")
+		}
+		if _, err := a.yt.importSource("https://www.youtube.com/playlist?list=" + url.QueryEscape(id)); err != nil {
+			return nil, err
+		}
+		return a.queueSource(id, c)
 	case "libraryQueue":
 		return a.queueSource(in.Value, c)
 	case "libraryRemove":
@@ -1106,21 +1161,8 @@ func (a *App) queueSource(id string, c *ctx) (any, error) {
 	l := a.yt.sourceSongs(id)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	have, n := map[string]bool{}, 0
-	for _, q := range a.st.Queue {
-		have[q.VID] = true
-	}
-	for _, s := range l {
-		if have[s.VID] || len(a.st.Queue) >= 200 || n >= 100 {
-			continue
-		}
-		s.Key, s.By, s.ByID = randHex(6), c.name, c.id
-		a.st.Queue = append(a.st.Queue, s)
-		n++
-	}
-	if a.st.Now == nil && n > 0 {
-		a.nextLocked()
-	}
+	a.undoLocked("ใส่เพลย์ลิสต์")
+	n := a.enqueueLocked(l, c)
 	a.changedLocked()
 	return map[string]int{"count": n}, nil
 }
@@ -1263,6 +1305,7 @@ func main() {
 		log.Fatal("เปิดพอร์ตไม่ได้: ", err)
 	}
 	go a.saver()
+	go a.writeExt()
 	go a.watchUpdates()
 	go a.tunnel()
 	go a.yt.background()
