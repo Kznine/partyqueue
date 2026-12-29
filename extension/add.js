@@ -16,12 +16,15 @@ function scan() {
   for (const a of document.querySelectorAll(LINK)) {
     const vid = idOf(a.href); let b = mine(a);
     if (!vid || a.closest(PLAYER) || !a.querySelector('img,yt-image,yt-thumbnail-view-model')) { b?.remove(); continue; }
-    if (!b) { if (getComputedStyle(a).position === 'static') a.style.position = 'relative'; b = make(''); b.tabIndex = 0; a.append(b); }
+    const r = a.getBoundingClientRect(); if (r.width && r.height < 50) { b?.remove(); continue; } // ลิงก์ในข้อความที่มีรูปไอคอนเล็ก ไม่ใช่รูปคลิป
+    if (!b) { if (!r.width) continue; if (getComputedStyle(a).position === 'static') a.style.position = 'relative'; b = make(''); b.tabIndex = 0; a.append(b); }
     paint(b, vid);
   }
 }
 let due = 0; const later = () => { due ||= setTimeout(() => { due = 0; scan(); follow(); }, 250); };
 new MutationObserver((l) => { if (l.some((m) => !(m.target.closest?.('.kqadd,#kqsay')) && ![...m.addedNodes].some((n) => n.classList?.contains('kqadd')))) later(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'hidden'] });
+
+for (const n of ['load', 'yt-navigate-finish', 'resize', 'scrollend']) addEventListener(n, later, { capture: true, passive: true }); // รูปเพิ่งขึ้นหรือหน้าเพิ่งโผล่ ขนาดจึงเพิ่งรู้
 
 // ชี้ค้างไว้ YouTube จะเล่นตัวอย่างทับรูป ปุ่มลอยนี้อยู่ตำแหน่งเดียวกัน จึงยังกดได้
 const hot = make(' kqhot'); hot.hidden = true; document.body.append(hot);
