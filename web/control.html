@@ -399,6 +399,7 @@ const app = FULL ? (() => {
     $('#v-home').replaceChildren(eve, ...(n ? [h('div', { id: 'hero' }, h('div', {}, h('p', {}, st?.now ? 'กำลังเล่น' : 'ฟังต่อจากครั้งก่อน'), h('h1', { class: 'two' }, n.title), h('button', { class: 'btn', onclick: () => st?.now ? go('np') : one(n) }, st?.now ? 'เปิดหน้ากำลังเล่น' : 'เล่นต่อ')), pic(n))] : [h('div', { class: 'note' }, h('h2', {}, 'เริ่มจากค้นหาเพลงแรก'), h('p', { class: 'sub', style: 'margin:6px 0 14px' }, 'เพลงที่เล่นและเพลย์ลิสต์จะมาอยู่ที่หน้านี้'), h('button', { class: 'btn go', onclick: () => go('find') }, DOCK ? 'เปิด YouTube' : 'ค้นหาเพลง'))]),
       ...(R.length ? [h('h2', {}, 'เลือกตามหมวด'), cats(R, (c) => show(c.id))] : []), ...sec('เพลย์ลิสต์ของคุณ', L.sets.slice(0, 8), setTile), ...sec('แนะนำสำหรับคุณ', picks.slice(0, 12), tile), ...sec('จากเพลงที่คุณเพิ่ม', you.slice(0, 12), tile), ...sec('ฟังบ่อย', L.top.slice(0, 10), tile), ...sec('ฟังล่าสุด', plainly(L.history).slice(0, 10), tile));
   }
+  const hint = () => api('/api/home').then((d) => { picks = d.picks || []; you = d.you || []; if (view === 'home') home(); }).catch(() => {});
   const plainly = (l) => { const s = new Set(); return l.filter((x) => !s.has(x.vid) && s.add(x.vid)); };
   function lib(d) {
     L = d; $('#sets').replaceChildren(...(d.sets.length ? d.sets.map(setTile) : [h('p', { class: 'sub' }, 'ยังไม่มีเพลย์ลิสต์ สร้างใหม่ หรือบันทึกจากคิวตอนนี้ได้')])); $('#sets').className = 'tiles';
@@ -444,11 +445,11 @@ const app = FULL ? (() => {
   let hk = '';
   return {
     need, pick, lib, lyrics: lyr, dead(v) { if (v !== dead) { dead = v; } over(); },
-    go(k) { if (k === 'home') { home(); api('/api/home').then((d) => { picks = d.picks || []; you = d.you || []; if (view === 'home') home(); }).catch(() => {}); shelves(); } if (k === 'ly' && !lyKey) lyrics(); if (k === 'sets') prep('all'); setTimeout(pill, 420); },
+    go(k) { if (k === 'home') { home(); hint(); shelves(); } if (k === 'ly' && !lyKey) lyrics(); if (k === 'sets') prep('all'); setTimeout(pill, 420); },
     frame(p) { if (view === 'np' && lc) roll.draw(tidy(p, st.playing) - (ly.offset || 0)); },
     draw() {
       quick.forEach((s) => s.draw()); now(); if (st.url !== url) { url = st.url; code.replaceChildren(qr(url)); link.textContent = url; }
-      const k = (st.now?.key || '') + st.playing; if (k !== hk) { const song = hk.slice(0, 12) !== k.slice(0, 12); hk = k; if (view === 'home') home(); if (view === 'list' && song) drawList(); }
+      const k = (st.now?.key || '') + st.playing; if (k !== hk) { const song = hk.slice(0, 12) !== k.slice(0, 12); hk = k; if (view === 'home') { home(); if (song) hint(); } if (view === 'list' && song) drawList(); }
       if (asked === null) asked = !!st.now; if (st.now && !asked) { asked = true; setTimeout(need, 300); } if (!st.now) asked = false; // เปิดแอปมาไม่เล่นเองจนกว่าจะกด
       const on = st.playing && !!st.now; if (on && !was) up({ kq: 'quiet' }); was = on; over();
     },

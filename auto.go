@@ -333,7 +333,7 @@ func (y *YT) rank(sd autoSeed) []autoPick {
 			p.score += 1.5
 		}
 		if sd.by == "home" {
-			p.score -= min(2.4, float64(y.shown[id])*.3)
+			p.score -= min(1.2, float64(y.shown[id])*.2)
 		}
 		switch {
 		case sd.by == "library":

@@ -521,6 +521,45 @@ func (y *YT) popular() []Song {
 	return l
 }
 
+// opening คือเพลงเปิดงาน ใช้เมื่อยังไม่มีใครเพิ่มเพลงจึงยังไม่รู้รสนิยม
+func (y *YT) opening(now time.Time, used []Song) []Pick {
+	ids := []string{"r-fun", "r-old", "r-inter", "r-isan"}
+	if m, d := now.Month(), now.Day(); m == 12 && d >= 20 || m == 1 && d <= 5 {
+		ids = append([]string{"r-nye"}, ids...)
+	}
+	y.mu.Lock()
+	defer y.mu.Unlock()
+	out, l := []Pick{}, [][]Pick{}
+	for _, id := range ids {
+		for _, r := range ready {
+			if r.ID != id {
+				continue
+			}
+			c := []Pick{}
+			for _, s := range y.readyLocked(r) {
+				c = append(c, Pick{s, r.Name})
+			}
+			sort.SliceStable(c, func(i, j int) bool { return y.shown[c[i].VID] < y.shown[c[j].VID] })
+			l = append(l, c)
+		}
+	}
+	for i := 0; i < 4; i++ {
+	next:
+		for _, c := range l {
+			if i >= len(c) || len(out) >= 12 {
+				continue
+			}
+			for _, u := range used {
+				if u.VID == c[i].VID || sameSong(c[i].Song, u) {
+					continue next
+				}
+			}
+			out, used = append(out, c[i]), append(used, c[i].Song)
+		}
+	}
+	return out
+}
+
 type Pick struct {
 	Song
 	Why string `json:"why"`
@@ -548,6 +587,9 @@ func (y *YT) home(who string) any {
 		if a.st.Queue[i].ByID == who {
 			mine = append(mine, a.st.Queue[i])
 		}
+	}
+	if n := a.st.Now; n != nil && who != "" && n.ByID == who {
+		mine = append(mine, *n)
 	}
 	for i := len(a.history) - 1; i >= 0; i-- {
 		s := a.history[i]
@@ -612,6 +654,9 @@ func (y *YT) home(who string) any {
 		}
 	}
 	picks := row(party, 2.5)
+	if len(party) == 0 {
+		picks = y.opening(time.Now(), used)
+	}
 	y.mu.Lock()
 	for _, l := range [][]Pick{picks, you} {
 		for _, p := range l {

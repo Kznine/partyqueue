@@ -156,3 +156,36 @@ func (y *YT) byArtist(n string) []Song {
 	}
 	return l
 }
+
+func TestSkips(t *testing.T) {
+	a, _ := newApp(t.TempDir())
+	play := func(at float64, skip bool) *Play {
+		s := gmm("g9", "ต่อเวลา - เบิร์ด ธงไชย")
+		a.st.Now, a.pos, a.posAt, a.skipping = &s, at, time.Now().Add(-time.Minute), skip
+		a.nextLocked()
+		a.skipping = false
+		return a.cfg.Plays["g9"]
+	}
+	if p := play(20, true); p.Skips != 1 || p.Count != 0 {
+		t.Error("ข้ามตั้งแต่ต้น", *p)
+	}
+	if p := play(200, true); p.Skips != 1 || p.Count != 1 {
+		t.Error("ข้ามท้ายเพลงนับว่าฟัง", *p)
+	}
+	if p := play(20, false); p.Skips != 1 || p.Count != 2 {
+		t.Error("จบเองไม่ใช่ข้าม", *p)
+	}
+}
+
+func TestOpening(t *testing.T) {
+	a, _ := newApp(t.TempDir())
+	if l := a.yt.opening(time.Date(2026, 12, 29, 20, 0, 0, 0, time.Local), nil); len(l) != 12 || l[0].Why != "เพลงปีใหม่" {
+		t.Error("เปิดงานช่วงปีใหม่", len(l))
+	}
+	if l := a.yt.opening(time.Date(2026, 6, 1, 20, 0, 0, 0, time.Local), nil); len(l) != 12 || l[0].Why == "เพลงปีใหม่" {
+		t.Error("เปิดงานวันธรรมดา", len(l))
+	}
+	if l := a.yt.home("host").(map[string]any)["picks"].([]Pick); len(l) != 12 {
+		t.Error("ยังไม่มีเพลงก็ต้องมีคำแนะนำ")
+	}
+}

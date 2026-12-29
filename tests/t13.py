@@ -43,9 +43,7 @@ try:
     ok('มือถือไม่ล้น',g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
     ok('เจ้าของงานไม่เห็นแถวของแขก',not J('/api/home')['you'] and len(J('/api/home')['picks'])>=4)
     # คลังเพลงในแอป
-    p.click('#nav [data-k=home]');p.wait_for_timeout(900);shot(p,'home');p.click('#nav [data-k=sets]');p.wait_for_timeout(600);p.fill('#sfind','เชือกวิเสด');p.wait_for_timeout(700);ok('คลังเพลงค้นแบบสะกดผิดได้','เชือกวิเศษ' in p.locator('#found .hit b').first.inner_text());p.fill('#sfind','โลโซ');p.wait_for_timeout(700);ok('คลังเพลงเจอศิลปินจากชื่อไทย',p.locator('#found .hit').count()>=2 and p.locator('#found .chips button').count()>=1);shot(p,'lib')
-    # ข้ามเพลงเร็ว ๆ แล้วระบบจำ
-    P('/api/sets/do',{'do':'one','vid':n['r-fun'][0]['vid']});p.wait_for_timeout(2500);P('/api/ctl',{'do':'next'});p.wait_for_timeout(500);d=json.load(open('/tmp/kqd/data.json',encoding='utf8')) if os.path.exists('/tmp/kqd/data.json') else {};print(list(d)[:20])
+    p.click('#nav [data-k=home]');p.wait_for_timeout(900);ok('หน้าแรกในแอปมีคำแนะนำ',p.locator('#v-home h2:text-is("แนะนำสำหรับคุณ")').count()==1);p.locator('#v-home .tiles').last.scroll_into_view_if_needed();shot(p,'home');p.click('#nav [data-k=sets]');p.wait_for_timeout(600);p.fill('#sfind','เชือกวิเสด');p.wait_for_timeout(700);ok('คลังเพลงค้นแบบสะกดผิดได้','เชือกวิเศษ' in p.locator('#found .hit b').first.inner_text());p.fill('#sfind','โลโซ');p.wait_for_timeout(700);ok('คลังเพลงเจอศิลปินจากชื่อไทย',p.locator('#found .hit').count()>=2 and p.locator('#found .chips button').count()>=1);shot(p,'lib')
     ok('ไม่มี error '+str(errs[:3]),not errs);b.close()
 finally: a.kill();m.kill()
 print('FAILED',F[0])
