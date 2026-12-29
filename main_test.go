@@ -71,3 +71,25 @@ func TestSingles(t *testing.T) {
 		t.Errorf("%v", l)
 	}
 }
+
+// บันทึกไฟล์ระหว่างที่เพลงกำลังถูกแก้ค่า รันด้วย -race จึงเห็นผล
+func TestSaveWhilePlaying(t *testing.T) {
+	a, err := newApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.st.Now = &Song{VID: "demoSong000", Title: "x"}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := range 300 {
+			a.mu.Lock()
+			a.st.Now.Dur = i
+			a.mu.Unlock()
+		}
+	}()
+	for range 30 {
+		a.save()
+	}
+	<-done
+}

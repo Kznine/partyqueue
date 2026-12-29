@@ -258,12 +258,18 @@ func (a *App) save() {
 	s := saved{State: a.st, History: append([]Song(nil), a.history...)}
 	s.State.Queue = append([]Song{}, a.st.Queue...)
 	cb, err := json.Marshal(a.cfg)
+	sb, serr := json.Marshal(s) // แปลงก่อนปล่อยล็อก เพราะเพลงที่กำลังเล่นยังถูกแก้ค่าได้
 	a.mu.Unlock()
+	if err == nil {
+		err = serr
+	}
 	if err == nil {
 		err = writeJSON(filepath.Join(a.dir, "config.json"), json.RawMessage(cb))
 	}
-	if e := writeJSON(filepath.Join(a.dir, "state.json"), s); err == nil {
-		err = e
+	if serr == nil {
+		if e := writeJSON(filepath.Join(a.dir, "state.json"), json.RawMessage(sb)); err == nil {
+			err = e
+		}
 	}
 	if err != nil {
 		log.Println("บันทึกข้อมูลไม่สำเร็จ:", err)
