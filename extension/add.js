@@ -59,18 +59,27 @@ for (const n of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'd
 }, { capture: true, passive: false });
 scan();
 
-// ---- หน้าต่างเดียว: YouTube ซ้าย คิวขวา เฉพาะหน้าต่างที่โปรแกรมเปิดให้ หน้า YouTube ปกติไม่เปลี่ยน
-const KEY = 'kq-dock', root = document.documentElement; let dock = false, shown = true;
+// ---- หน้าต่างแอป: หน้าของโปรแกรมคลุมทั้งหน้าต่าง หน้าค้นหาเจาะช่องให้เห็นและกด YouTube ได้ตามปกติ
+// ใช้เฉพาะหน้าต่างที่โปรแกรมเปิดให้ หน้า YouTube ปกติไม่เปลี่ยน
+const KEY = 'kq-dock', root = document.documentElement; let dock = false;
 try {
-  if ([location.href, performance.getEntriesByType('navigation')[0]?.name || ''].some((u) => new URL(u).searchParams.get('kq') === '1')) sessionStorage.setItem(KEY, sessionStorage.getItem(KEY) || 'on');
-  dock = !!sessionStorage.getItem(KEY); shown = sessionStorage.getItem(KEY) !== 'off';
+  if ([location.href, performance.getEntriesByType('navigation')[0]?.name || ''].some((u) => new URL(u).searchParams.get('kq') === '1')) sessionStorage.setItem(KEY, 'on');
+  dock = !!sessionStorage.getItem(KEY);
 } catch {}
 if (dock) {
-  const f = document.createElement('iframe'), t = document.createElement('button'); f.id = 'kqdock'; f.title = 'คิวเพลงปาร์ตี้'; f.allow = 'clipboard-write; local-network-access; loopback-network'; f.src = chrome.runtime.getURL('panel.html?dock=1');
-  t.id = 'kqtab'; t.type = 'button'; t.textContent = 'แสดงคิว';
-  const lay = () => { const full = !!document.fullscreenElement; root.classList.toggle('kqdock', shown && !full); t.hidden = shown || full; dispatchEvent(new Event('resize')); later(); };
-  const set = (v) => { shown = v; try { sessionStorage.setItem(KEY, v ? 'on' : 'off'); } catch {} lay(); };
-  t.onclick = () => set(true); addEventListener('message', (e) => { if (e.origin === new URL(f.src).origin && e.data?.kq === 'hide') set(false); }); document.addEventListener('fullscreenchange', lay);
-  root.append(f, t); lay();
+  const f = document.createElement('iframe'); f.id = 'kqdock'; f.title = 'คิวเพลงปาร์ตี้'; f.allow = 'autoplay; fullscreen; microphone; encrypted-media; clipboard-write; local-network-access; loopback-network'; f.src = chrome.runtime.getURL('panel.html?dock=1');
+  const from = new URL(f.src).origin, video = () => document.querySelector('#movie_player video'); let hole = null, t = 0;
+  const lay = () => {
+    const full = !!document.fullscreenElement && document.fullscreenElement !== f; root.classList.toggle('kqdock', !full); if (!hole) video()?.pause();
+    const s = hole && !full ? { l: hole.l, r: innerWidth - hole.r, b: innerHeight - hole.b, t: hole.t } : null; root.classList.toggle('kqhole', !!s); if (s) for (const k in s) root.style.setProperty('--kq' + k, Math.round(s[k]) + 'px'); dispatchEvent(new Event('resize')); later();
+  };
+  const cut = (m) => {
+    const ok = ['l', 't', 'r', 'b', 'w', 'h'].every((k) => Number.isFinite(m[k])) && m.r - m.l > 50 && m.b - m.t > 50; hole = ok ? m : null;
+    f.style.clipPath = ok ? `path(evenodd,"M0 0H${m.w}V${m.h}H0ZM${m.l} ${m.t}H${m.r}V${m.b}H${m.l}Z")` : ''; clearTimeout(t); t = setTimeout(lay, 160);
+  };
+  addEventListener('message', (e) => { if (e.origin !== from || e.source !== f.contentWindow) return; if (e.data?.kq === 'hole') cut(e.data); if (e.data?.kq === 'quiet') video()?.pause(); });
+  document.addEventListener('play', (e) => { if (e.target.closest?.('#movie_player')) { if (!hole) e.target.pause(); else f.contentWindow.postMessage({ kq: 'ytplay' }, from); } }, true);
+  document.addEventListener('fullscreenchange', lay); f.addEventListener('pointerenter', () => { x = y = -1; follow(); });
+  root.append(f); lay();
 }
 try { chrome.runtime.sendMessage({ kq: 'hello', dock }).catch(() => {}); } catch {}

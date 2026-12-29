@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"time"
 )
 
@@ -33,7 +34,7 @@ var extVersion = func() string {
 
 // dockLocked บอกว่าส่วนขยายในเครื่องนี้ใหม่พอจะเปิดแบบหน้าต่างเดียว
 func (a *App) dockLocked() bool {
-	return a.port == 8080 && a.cfg.ExtVer != "" && !newer("1.2", a.cfg.ExtVer) && time.Since(a.cfg.ExtSeen) < 30*24*time.Hour
+	return a.port == 8080 && a.cfg.ExtVer != "" && !newer("1.3", a.cfg.ExtVer) && time.Since(a.cfg.ExtSeen) < 30*24*time.Hour
 }
 
 // extHello รับรายงานรุ่นจากส่วนขยาย และบอกรุ่นที่วางไว้ในโฟลเดอร์ เพื่อให้โหลดตัวเองใหม่เมื่อโปรแกรมอัปเดต
@@ -217,13 +218,41 @@ func (a *App) setsGet(c *ctx) (any, error) {
 	for i := len(a.history) - 1; i >= 0 && len(h) < 200; i-- {
 		h = append(h, a.history[i])
 	}
-	return map[string]any{"sets": append([]Set{}, a.cfg.Sets...), "history": h}, nil
+	top := []Play{}
+	for _, p := range a.cfg.Plays {
+		top = append(top, *p)
+	}
+	sort.Slice(top, func(i, j int) bool {
+		if top[i].Count != top[j].Count {
+			return top[i].Count > top[j].Count
+		}
+		return top[i].Last.After(top[j].Last)
+	})
+	most := []Song{}
+	for _, p := range top[:min(len(top), 24)] {
+		most = append(most, p.Song)
+	}
+	return map[string]any{"sets": append([]Set{}, a.cfg.Sets...), "history": h, "top": most}, nil
 }
 
 func (a *App) setsDo(c *ctx) (any, error) {
-	var in struct{ Do, ID, Name, From string }
+	var in struct {
+		Do, ID, Name, From, VID string
+		On                      bool
+	}
 	if err := c.body(&in); err != nil {
 		return nil, err
+	}
+	var song Song
+	if in.VID != "" && in.Do != "drop" && in.Do != "play" { // ถามรายละเอียดคลิปก่อนล็อก
+		if !vidRe.MatchString(in.VID) {
+			return nil, fail(400, "ลิงก์นี้ไม่ใช่คลิป YouTube")
+		}
+		s, err := a.yt.video(in.VID)
+		if err != nil {
+			return nil, err
+		}
+		song = plain([]Song{s})[0]
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -233,7 +262,7 @@ func (a *App) setsDo(c *ctx) (any, error) {
 			at = i
 		}
 	}
-	if in.Do != "save" && at < 0 {
+	if at < 0 && in.Do != "save" && in.Do != "new" && in.Do != "like" && in.Do != "one" {
 		return nil, fail(404, "ไม่พบชุดเพลงนี้")
 	}
 	n := 0
@@ -260,6 +289,79 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		}
 		a.cfg.Sets = append([]Set{{randHex(4), name, l[max(0, len(l)-200):]}}, a.cfg.Sets...)
 		n = len(l)
+	case "new":
+		name := cleanText(in.Name, 40)
+		if name == "" {
+			return nil, fail(400, "ตั้งชื่อเพลย์ลิสต์ก่อนครับ")
+		}
+		if len(a.cfg.Sets) >= 60 {
+			return nil, fail(409, "บันทึกได้ไม่เกิน 60 ชุด")
+		}
+		x := Set{ID: randHex(4), Name: name, Songs: []Song{}}
+		if song.VID != "" {
+			x.Songs = append(x.Songs, song)
+		}
+		a.cfg.Sets = append([]Set{x}, a.cfg.Sets...)
+		n = len(x.Songs)
+	case "like":
+		if song.VID == "" {
+			return nil, fail(400, "ยังไม่ได้เลือกเพลง")
+		}
+		if at = a.setAtLocked(likeID); at < 0 {
+			a.cfg.Sets = append([]Set{{ID: likeID, Name: "เพลงที่ชอบ", Songs: []Song{}}}, a.cfg.Sets...)
+			at = 0
+		}
+		l := without(a.cfg.Sets[at].Songs, song.VID)
+		if len(l) == len(a.cfg.Sets[at].Songs) {
+			l = append([]Song{song}, l...)
+			n = 1
+		}
+		a.cfg.Sets[at].Songs = l[:min(len(l), 500)]
+	case "add":
+		if song.VID == "" {
+			return nil, fail(400, "ยังไม่ได้เลือกเพลง")
+		}
+		if len(a.cfg.Sets[at].Songs) >= 500 {
+			return nil, fail(409, "เพลย์ลิสต์นี้เต็มแล้ว")
+		}
+		a.cfg.Sets[at].Songs = append(without(a.cfg.Sets[at].Songs, song.VID), song)
+		n = len(a.cfg.Sets[at].Songs)
+	case "drop":
+		a.cfg.Sets[at].Songs = without(a.cfg.Sets[at].Songs, in.VID)
+		n = len(a.cfg.Sets[at].Songs)
+	case "rename":
+		name := cleanText(in.Name, 40)
+		if name == "" {
+			return nil, fail(400, "ตั้งชื่อเพลย์ลิสต์ก่อนครับ")
+		}
+		a.cfg.Sets[at].Name = name
+	case "one": // เล่นเพลงนี้เลย คิวเดิมยังรออยู่
+		if song.VID == "" {
+			return nil, fail(400, "ยังไม่ได้เลือกเพลง")
+		}
+		song.Key, song.By, song.ByID = randHex(6), c.name, c.id
+		a.st.Queue = append([]Song{song}, a.st.Queue...)
+		a.nextLocked()
+		n = 1
+	case "play": // เล่นทั้งเพลย์ลิสต์แทนคิวเดิม กดเลิกทำเพื่อเอาคิวเดิมกลับได้
+		l := append([]Song{}, a.cfg.Sets[at].Songs...)
+		if len(l) == 0 {
+			return nil, fail(409, "เพลย์ลิสต์นี้ยังไม่มีเพลง")
+		}
+		if in.On {
+			rand.Shuffle(len(l), func(i, j int) { l[i], l[j] = l[j], l[i] })
+		}
+		for i := range l {
+			if l[i].VID == in.VID {
+				l = append(append([]Song{}, l[i:]...), l[:i]...)
+				break
+			}
+		}
+		a.undoLocked("เล่นเพลย์ลิสต์")
+		a.st.Queue = []Song{}
+		if n = a.enqueueLocked(l, c); a.st.Now != nil && a.st.Now.VID != l[0].VID && n > 0 {
+			a.nextLocked()
+		}
 	case "queue":
 		a.undoLocked("ใส่ชุดเพลง")
 		n = a.enqueueLocked(a.cfg.Sets[at].Songs, c)
@@ -270,6 +372,27 @@ func (a *App) setsDo(c *ctx) (any, error) {
 	}
 	a.changedLocked()
 	return map[string]int{"count": n}, nil
+}
+
+const likeID = "like"
+
+func (a *App) setAtLocked(id string) int {
+	for i := range a.cfg.Sets {
+		if a.cfg.Sets[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func without(l []Song, vid string) []Song {
+	out := []Song{}
+	for _, s := range l {
+		if s.VID != vid {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // openExt เปิดโฟลเดอร์ส่วนขยายให้เห็น จะได้ลากหรือเลือกใน Chrome ง่าย ๆ

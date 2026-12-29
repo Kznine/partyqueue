@@ -630,6 +630,10 @@ func (a *App) routes() http.Handler {
 				a.cfg.ExtSeen = time.Now()
 				a.mu.Unlock()
 			}
+			if name == "tv.html" && r.URL.Query().Get("mini") == "1" && remoteLoopback(r) && localName(r) { // ตัวเล่นในหน้าต่างแอป
+				w.Header().Del("X-Frame-Options")
+				w.Header().Set("Content-Security-Policy", "frame-ancestors 'self' "+extOrigin+" https://www.youtube.com")
+			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin") // YouTube ต้องรู้ว่าเว็บไหนฝังคลิป
@@ -1351,11 +1355,11 @@ func main() {
 		a.mu.Lock()
 		one := a.dockLocked()
 		a.mu.Unlock()
-		if one { // เปิดก่อน จอทีวีจึงอยู่หน้าสุดให้กดเริ่มปาร์ตี้
+		if one { // แอปเล่นเพลงในตัวได้ จอทีวีเปิดจากปุ่มในแอปเมื่อจัดปาร์ตี้
 			openBrowser(dockURL)
-			time.Sleep(1500 * time.Millisecond)
+		} else {
+			openBrowser(fmt.Sprintf("http://localhost:%d/tv", a.port))
 		}
-		openBrowser(fmt.Sprintf("http://localhost:%d/tv", a.port))
 	}
 	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { log.Println(srv.Serve(ln)) }()
