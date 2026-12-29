@@ -57,11 +57,14 @@ try:
             if not p: break
             y.mouse.click(p[0],p[1]);y.wait_for_timeout(1600);print('say',p[2],y.evaluate("document.querySelector('#kqsay')?.textContent"))
             if len(Q())>=2: break
-        q=Q();print(q);ok('กด + แล้วขึ้นในคิวขวา',len(q)>0 and f.inner_text('#title')!='ยังไม่มีเพลงเล่นอยู่');y.wait_for_timeout(6000);print('mini',mini().evaluate('[kqOn(),document.querySelector("iframe")?.src?.slice(0,60)]'),ST()['tv'],ct.evaluate('import("/assets/app.js").then(m=>m.live.tick)'));shot(y,'search')
+        q=Q();print(q);ok('กด + แล้วขึ้นในคิวขวา',len(q)>0 and f.inner_text('#title')!='ยังไม่มีเพลงเล่นอยู่');y.wait_for_timeout(6000);print('mini',mini().evaluate('[window.kqErr,kqOn(),document.querySelector("iframe")?.src?.slice(0,60)]'),ST()['tv'],ct.evaluate('import("/assets/app.js").then(m=>m.live.tick)'));shot(y,'search')
         y.mouse.wheel(0,-3000);y.wait_for_timeout(500);t=y.locator('ytd-video-renderer a#video-title').first;t.click();y.wait_for_timeout(7000);g=y.evaluate(G);h=H(f);print(g,h);ok('เปิดคลิปในช่องกลาง แอปยังอยู่ ตัวเล่นไม่โดนทับ',g['u']=='/watch' and g['on'] and inside(g,h,'player','side'));shot(y,'watch')
         nav(f,'home');ok('ออกจากหน้าค้นหาแล้วคลิป YouTube หยุด',y.evaluate("document.querySelector('#movie_player video')?.paused!==false"));shot(y,'home2')
         nav(f,'find');print('hist');y.goto('https://www.youtube.com/',wait_until='domcontentloaded');f=frame();y.wait_for_timeout(4000);n=len(c.pages);y.locator('ytd-masthead a[href*="accounts.google.com"]').first.click();y.wait_for_timeout(6000);w=re.sub(r'[?#].*','',y.url);print(w,y.title());ok('ลงชื่อเข้าใช้เปิดในหน้าต่างเดิม','accounts.google.com' in w and len(c.pages)==n)
         y.goto('https://www.youtube.com/',wait_until='domcontentloaded');ok('กลับจากหน้าลงชื่อเข้าใช้แล้วแอปยังอยู่',bool(frame()) and y.evaluate(G)['on'])
+        # ตัวเล่นฝังของจริง: เทียบหน้าทีวีปกติกับตัวเล่นในแอป เครื่องทดสอบบนคลาวด์มักโดน YouTube ขอยืนยันตัวตน จึงเทียบว่าได้ผลเหมือนกัน
+        V='M7lc1UVf-VE';R="async v=>{await new Promise(r=>window.YT?.Player?r():setTimeout(r,3000));const d=document.createElement('div');document.body.append(d);return await new Promise(r=>{const o={};let p=new YT.Player(d,{videoId:v,playerVars:{autoplay:1,mute:1,origin:location.origin},events:{onError:e=>o.err=e.data,onStateChange:e=>(o.s??=[]).push(e.data)}});setTimeout(()=>r(o),9000)})}"
+        t=c.new_page();t.goto('http://localhost:8080/tv');t.wait_for_timeout(1500);e1=t.evaluate(R,V);t.close();f=frame();y.wait_for_timeout(1500);e2=mini().evaluate(R,V);print('embed tv',e1,'app',e2);ok('ตัวเล่นในแอปได้ผลเหมือนหน้าทีวี',e1==e2 or (1 in e2.get('s',[])))
         z=c.new_page();z.goto('https://www.youtube.com/results?search_query=x',wait_until='domcontentloaded');z.wait_for_timeout(2500);ok('แท็บ YouTube ปกติไม่เปลี่ยน',z.locator('#kqdock').count()==0)
     else:
         c.route(re.compile(r'https://www\.youtube\.com/.*'),lambda r:r.fulfill(path='/home/claude/test/yt_fake.js',content_type='text/javascript') if 'iframe_api' in r.request.url else r.fulfill(body=PAGE,content_type='text/html; charset=utf-8'))
@@ -89,7 +92,7 @@ try:
         ok('หน้าปาร์ตี้มีคิวอาร์',f.locator('#pqr svg').count()==1)
         f.click('#keys .go');y.wait_for_timeout(500);ok('หยุดได้',not ST()['playing'] and mini().evaluate('__p.s')==2);f.click('#keys .go');y.wait_for_timeout(500);ok('เล่นต่อได้',mini().evaluate('__p.s')==1)
         tv=c.new_page();tv.goto('http://localhost:8080/tv');tv.click('#begin');tv.wait_for_timeout(4500);ok('เปิดจอทีวีแล้วเสียงย้ายไปทีวี',tv.evaluate('__p.s')==1 and mini().evaluate('__p.s')!=1 and not mini().evaluate('kqOn()'));y.wait_for_timeout(900);ok('แอปบอกว่าเล่นบนทีวี','บนจอทีวี' in f.inner_text('#pvo'));shot(y,'ontv')
-        f.click('#pvo .btn');y.wait_for_timeout(2500);ok('กดเล่นที่นี่แล้วเสียงกลับมา',mini().evaluate('__p.s')==1 and tv.evaluate('__p.s')!=1);tv.close()
+        f.click('#pvo .btn');y.wait_for_timeout(2500);ok('กดเล่นที่นี่แล้วเสียงกลับมา',mini().evaluate('__p.s')==1 and tv.evaluate('__p.s')!=1);print(mini().evaluate('[kqOn(),__p.s]'),tv.evaluate('__p.s'),ST()['tv']);tv.close()
         nav(f,'find');T='import("/assets/app.js").then(m=>m.live.tick.pos)';w=ct.evaluate(T);y.reload();f=frame(80);y.wait_for_timeout(2500);ok('โหลดหน้าใหม่แล้วอยู่หน้าเดิม เพลงเล่นต่อที่เดิม',f.get_attribute('#app','data-v')=='find' and mini().evaluate('kqOn()&&__p.s')==1 and ct.evaluate(T)>w)
         y.set_viewport_size({'width':1100,'height':660});y.wait_for_timeout(900);nav(f,'find');ok('จอเล็กไม่ล้น '+str(over(f)[:3]),not over(f) and inside(y.evaluate(G),H(f),'app','head'));shot(y,'small')
         z=c.new_page();z.goto('https://www.youtube.com/results');z.wait_for_timeout(900);ok('แท็บ YouTube ปกติไม่เปลี่ยน',z.locator('#kqdock').count()==0 and z.locator('#a0>.kqadd').count()==1)
