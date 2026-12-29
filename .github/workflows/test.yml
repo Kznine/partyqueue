@@ -1,0 +1,45 @@
+name: test
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser: # ชุดทดสอบเบราว์เซอร์เดิม แยกเครื่องกันจึงรันพร้อมกันได้
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { t: [t, t2, t3, t4, t5] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: |
+          sudo mkdir -p /home/claude && sudo ln -s "$PWD" /home/claude/app && sudo ln -s "$PWD/tests" /home/claude/test
+          printf eienkfalepagnhogjdgobeaghchmagdf > /tmp/eid
+          go vet ./... && go test ./... && sh tests/build.sh
+          pip install playwright pillow && playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-color-emoji >/dev/null
+      - run: |
+          timeout 400 python3 tests/${{ matrix.t }}.py 2>&1 | tee /tmp/out.txt
+          grep -q '^FAILED 0$' /tmp/out.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.t }}", path: "/tmp/*.png", if-no-files-found: ignore }
+  windows: # อัปเดตในตัว ส่วนขยาย และตัวช่วยลิงก์ บน Windows จริง
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go test ./...
+      - run: pip install playwright && playwright install chromium
+      - run: python tests/win.py
+        env: { PYTHONUTF8: "1" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots-windows, path: "win-out/*.png", if-no-files-found: ignore }
