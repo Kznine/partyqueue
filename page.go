@@ -101,6 +101,9 @@ func (y *YT) firstPage(q, who string) (SearchPage, error) {
 		return SearchPage{}, err
 	}
 	one, mix := split(l, q)
+	if len(one)+len(mix) == 0 { // ไม่เจอจริง บอกตรง ๆ ดีกว่าให้เลื่อนหาต่อ
+		return SearchPage{Songs: one, Mix: mix, Cached: hit}, nil
+	}
 	return SearchPage{Songs: one, Mix: mix, Cached: hit, Next: 2, Free: true}, nil
 }
 
