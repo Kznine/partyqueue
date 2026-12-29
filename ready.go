@@ -133,6 +133,7 @@ func (y *YT) readySongs(id string) (string, []Song) {
 		for i, s := range l {
 			if c, ok := y.songs[s.VID]; ok {
 				l[i] = c.Songs[0]
+				l[i].Kara = l[i].Kara || s.Kara
 			}
 		}
 		return r.Name, l

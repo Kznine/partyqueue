@@ -266,8 +266,8 @@ function tmDraw() {
   const i = tm.at.length, L = tm.lines, [a, b, c] = $('#tmtap').children; a.textContent = i < L.length ? `ท่อนที่ ${i + 1} จาก ${L.length}` : 'ครบทุกท่อนแล้ว'; b.textContent = i < L.length ? L[i] : 'กดบันทึกได้เลย'; c.textContent = L[i + 1] ? 'ต่อไป: ' + L[i + 1] : '';
   $('#tmtap').disabled = i >= L.length; $('#tmback').disabled = !i; $('#tmsave').disabled = i < 2; $('#tmsave').textContent = i < L.length && i > 1 ? `บันทึกแค่ ${i} ท่อน` : 'บันทึก'; $('#tmpp').textContent = st.playing ? 'หยุด' : 'เล่น'; $('#tmpp').disabled = $('#tmre').disabled = st.now?.vid !== tm.vid;
 }
-function tmStart() { const L = ly.lines.map((l) => l.text.trim()).filter((t) => t && !/^[[(].*[\])]$/.test(t)); if (L.length < 2) { toast('ต้องมีเนื้ออย่างน้อย 2 ท่อน'); return; } tm = { vid: st.now.vid, title: st.now.title, lines: L, at: [], off: ly.offset || 0 }; act(ctl('restart').then(() => ctl('play', { on: true }))); if (FULL) app.need(); tmDraw(); $('#tmtap').focus(); }
-function tmTap() { if (!tm || tm.at.length >= tm.lines.length) return; if (st.now?.vid !== tm.vid) { toast('เพลงเปลี่ยนไปแล้ว บันทึกท่อนที่จับไว้ได้'); return; } const t = position() - .15, p = tm.at[tm.at.length - 1]; if (p !== undefined && t <= p + .05) return; tm.at.push(t); tmDraw(); if (!still()) $('#tmtap b').animate([{ transform: 'translateY(16px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 260 }); } // หัก .15 วินาทีที่มือช้ากว่าหู
+function tmStart() { const L = ly.lines.map((l) => l.text.trim()).filter((t) => t && !/^[[(].*[\])]$/.test(t)); if (L.length < 2) { toast('ต้องมีเนื้ออย่างน้อย 2 ท่อน'); return; } tm = { vid: st.now.vid, title: st.now.title, lines: L, at: [], t0: performance.now(), off: ly.offset || 0 }; act(ctl('restart').then(() => ctl('play', { on: true }))); if (FULL) app.need(); tmDraw(); $('#tmtap').focus(); }
+function tmTap() { if (!tm || tm.at.length >= tm.lines.length) return; if (st.now?.vid !== tm.vid) { toast('เพลงเปลี่ยนไปแล้ว บันทึกท่อนที่จับไว้ได้'); return; } if (!tm.at.length && position() > (performance.now() - tm.t0) / 1000 + 1.5) return; const t = position() - .15, p = tm.at[tm.at.length - 1]; if (p !== undefined && t <= p + .05) return; tm.at.push(t); tmDraw(); if (!still()) $('#tmtap b').animate([{ transform: 'translateY(16px)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 260 }); } // หัก .15 วินาทีที่มือช้ากว่าหู
 function tmBack() { if (!tm?.at.length) return; tm.at.pop(); const t = Math.max(0, (tm.at[tm.at.length - 1] ?? 0) - 2); if (st.now?.vid === tm.vid) act(ctl('seek', { value: t })); tmDraw(); }
 async function tmSave() { // เก็บเวลาหักค่าเลื่อนของคลิปนี้ออก เพราะตอนแสดงจะบวกกลับ
   const { at, lines, off, vid } = tm, n = at.length; const text = lines.slice(0, n).map((x, i) => stamp(at[i] - off) + x).join('\n'); if (n < lines.length && !await confirm2(`จับไว้ ${n} จาก ${lines.length} ท่อน ท่อนที่เหลือจะไม่ขึ้นบนจอ`)) return;
@@ -275,7 +275,7 @@ async function tmSave() { // เก็บเวลาหักค่าเลื
 }
 let sureAt = 0; const confirm2 = async (t) => { if (Date.now() - sureAt < 5000) return true; sureAt = Date.now(); toast(t + ' กดบันทึกอีกครั้งเพื่อยืนยัน', 5000); return false; };
 $('#tmgo').onclick = tmStart; $('#tmtap').onpointerdown = (e) => { e.preventDefault(); tmTap(); }; $('#tmback').onclick = tmBack; $('#tmsave').onclick = tmSave; $('#tmx').onclick = () => { tm = null; tmDraw(); };
-$('#tmre').onclick = () => { tm.at = []; act(ctl('restart').then(() => ctl('play', { on: true }))); tmDraw(); }; $('#tmpp').onclick = () => act(ctl('toggle'));
+$('#tmre').onclick = () => { tm.at = []; tm.t0 = performance.now(); act(ctl('restart').then(() => ctl('play', { on: true }))); tmDraw(); }; $('#tmpp').onclick = () => act(ctl('toggle'));
 addEventListener('keydown', (e) => { if (!tm || $('#v-ly').hidden || e.ctrlKey || e.metaKey || e.target.closest('input,textarea,dialog')) return; if (e.code === 'Space' || e.key === 'Enter' && e.target.id === 'tmtap') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) tmTap(); } else if (e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); tmBack(); } }, true);
 addEventListener('keyup', (e) => { if (tm && e.code === 'Space' && !$('#v-ly').hidden) e.preventDefault(); }, true);
 
@@ -352,8 +352,8 @@ const app = FULL ? (() => {
     const v = Object.values(pre.songs), n = (k) => v.filter((x) => x === k).length, on = pre.run.on;
     for (const b of document.querySelectorAll('[data-prep]')) {
       if (b.dataset.prep !== pre.id) continue; b.hidden = !v.length; const left = n('none') + n('plain');
-      b.querySelector('p').textContent = on ? `กำลังหาเนื้อร้อง ${pre.run.done} จาก ${pre.run.total} เพลง` : n('') === v.length ? 'หาเนื้อร้องเก็บไว้ก่อน วันงานจะขึ้นทันที' : `เนื้อร้องพร้อม ${n('ok')} จาก ${v.length} เพลง` + (left ? `, ต้องใส่หรือจับเวลาเอง ${left} เพลง` : '');
-      const go = b.querySelector('button'); go.disabled = on; go.textContent = on ? 'กำลังหา' : n('') === v.length ? 'เตรียมเนื้อร้อง' : 'หาอีกครั้ง'; go.hidden = !on && !n('') && !n('none');
+      b.querySelector('p').textContent = on ? `กำลังหาเนื้อร้อง ${pre.run.done} จาก ${pre.run.total} เพลง` : n('') === v.length ? 'หาเนื้อร้องเก็บไว้ก่อน วันงานจะขึ้นทันที' : `เนื้อร้องพร้อม ${n('ok')} จาก ${v.length} เพลง` + (n('') ? `, ยังไม่ได้หา ${n('')} เพลง` : '') + (left ? `, ต้องใส่หรือจับเวลาเอง ${left} เพลง` : '');
+      const go = b.querySelector('button'); go.disabled = on; go.textContent = on ? 'กำลังหา' : n('') ? 'เตรียมเนื้อร้อง' : 'หาอีกครั้ง'; go.hidden = !on && !n('') && !n('none');
     }
     for (const e of document.querySelectorAll('[data-lyr]')) { const t = pre.songs[e.dataset.lyr]; e.textContent = TAG[t] || ''; e.hidden = !TAG[t]; e.disabled = t === 'ok'; e.classList.toggle('miss', t !== 'ok'); }
   };
