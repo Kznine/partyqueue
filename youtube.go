@@ -68,6 +68,7 @@ type YT struct {
 	covers  map[string]pic
 	flight  map[string]*sync.Mutex
 	lyrBusy map[string]bool
+	tapMu   sync.Mutex
 }
 
 func env(k, d string) string {

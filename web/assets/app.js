@@ -228,9 +228,9 @@ export function lyricClock(lines) {
   const L = [];
   for (const l of lines) {
     if (!l.text) continue; const last = L[L.length - 1];
-    if (last && l.t - last.t < .25) { if (!/[ก-๙]/.test(last.text) && /[ก-๙]/.test(l.text)) last.text = l.text; } else L.push({ t: l.t, text: l.text.replace(/\s+/g, ' ') }); // เวลาเดียวกันคือคำแปล เก็บไว้บรรทัดเดียว
+    if (last && l.t - last.t < .25) { if (!/[ก-๙]/.test(last.text) && /[ก-๙]/.test(l.text)) last.text = l.text; } else L.push({ t: l.t, text: l.text.replace(/\s+/g, ' '), k: l.k }); // เวลาเดียวกันคือคำแปล เก็บไว้บรรทัดเดียว
   }
-  return { lines: L };
+  return { lines: L, est: lines.est };
 }
 // เวลาจาก YouTube มาเป็นช่วง ๆ และแกว่งได้ จึงเดินนาฬิกาเอง ไม่ยอมถอยหลังเว้นแต่กดเลื่อนเพลง
 export function smoothClock() {
@@ -242,27 +242,27 @@ export function smoothClock() {
   };
 }
 // ทุกบรรทัดเคลื่อนด้วยสปริงที่จำความเร็วเดิมไว้ เปลี่ยนท่อนถี่แค่ไหนก็ไหลต่อกัน ไม่เริ่มใหม่
-export function lyricRoll(box, at = .5) {
+export function lyricRoll(box, at = .5, tap = null) {
   const roll = h('div', { class: 'roll' }); box.classList.add('lyr'); box.replaceChildren(roll);
-  let L = [], rows = [], cur = -1, y = 0, v = 0, last = 0, key = null, high = 0, snap = true;
+  let L = [], rows = [], cur = -1, y = 0, v = 0, last = 0, key = null, high = 0, snap = true, soft = false;
   const measure = () => {
     high = box.clientHeight; const room = roll.clientWidth * .97; rows.forEach((r) => { r.e.style.fontSize = ''; });
     const wide = rows.map((r) => r.s.offsetWidth); rows.forEach((r, k) => { if (wide[k] > room) r.e.style.fontSize = (room / wide[k]).toFixed(3) + 'em'; }); // ท่อนยาวย่อให้อยู่บรรทัดเดียว
     rows.forEach((r) => { r.mid = r.e.offsetTop + r.e.offsetHeight / 2; }); snap = true;
   };
   new ResizeObserver(measure).observe(box); document.fonts?.ready.then(measure);
-  const paint = (r) => { r.s.style.opacity = (.3 + r.k * .7).toFixed(3); r.g.style.opacity = r.k.toFixed(3); r.e.style.transform = `scale(${(.8 + r.k * .2).toFixed(4)})`; };
+  const paint = (r) => { r.s.style.opacity = ((r.near ? .82 : .3) * (1 - r.k) + r.k).toFixed(3); r.g.style.opacity = r.k.toFixed(3); r.e.style.transform = `scale(${((soft ? .92 : .8) * (1 - r.k) + r.k).toFixed(4)})`; };
   return {
     set(c) {
-      const k = JSON.stringify(c?.lines || []); if (k === key) return; key = k; L = c?.lines || []; cur = -1; // เนื้อเดิมไม่ต้องวาดใหม่
-      rows = L.map((l) => { const g = h('i', { 'aria-hidden': 'true', 'data-t': l.text }), s = h('span', {}, l.text); return { e: h('p', { class: 'd' }, g, s), s, g, k: 0, w: 0, mid: 0 }; }); roll.replaceChildren(...rows.map((r) => r.e)); rows.forEach(paint); measure();
+      const k = JSON.stringify(c?.lines || []) + !!c?.est; if (k === key) return; soft = !!c?.est; box.classList.toggle('est', soft && !!tap); key = k; L = c?.lines || []; cur = -1; // เนื้อเดิมไม่ต้องวาดใหม่
+      rows = L.map((l) => { const g = h('i', { 'aria-hidden': 'true', 'data-t': l.text }), s = h('span', {}, l.text); return { e: h('p', { class: 'd', onclick: soft && tap && (() => tap(l)) }, g, s), s, g, k: 0, w: 0, mid: 0 }; }); roll.replaceChildren(...rows.map((r) => r.e)); rows.forEach(paint); measure();
     },
     draw(p) {
       const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n; if (!L.length || !high) return;
       let i = -1; while (i + 1 < L.length && L[i + 1].t - .3 <= p) i++; i = Math.max(0, i);
       if (i < cur && L[cur].t - p < 1.5) i = cur; // แกว่งนิดเดียวตรงรอยต่อ ไม่ต้องเด้งกลับ
       if (cur < 0 || Math.abs(i - cur) > 6) snap = true;
-      if (i !== cur) { rows[cur]?.e.removeAttribute('aria-current'); rows[i].e.setAttribute('aria-current', 'true'); cur = i; }
+      if (i !== cur) { rows[cur]?.e.removeAttribute('aria-current'); rows[i].e.setAttribute('aria-current', 'true'); cur = i; if (soft) rows.forEach((r, k) => { const n = Math.abs(k - i) <= 2; if (n !== !!r.near) { r.near = n; paint(r); } }); } // เวลาโดยประมาณ ให้เห็นท่อนรอบ ๆ ชัดด้วย
       const goal = high * at - rows[i].mid, hard = snap || still(); snap = false;
       const W = 5.2, m = 3; // สปริงหน่วงพอดี ไม่เด้งเกิน คำนวณย่อย 3 ครั้งต่อเฟรม
       if (hard) { y = goal; v = 0; } else for (let q = 0; q < m; q++) { const d = dt / m; v += (W * W * (goal - y) - 2 * W * v) * d; y += v * d; }
@@ -280,7 +280,10 @@ export function doorWay(st) {
   return shut ? [...shut, true] : ['ต่อ Wi-Fi เดียวกัน', 'ต้องต่อ Wi-Fi เดียวกับเครื่องนี้', false];
 }
 export const fixDoor = () => h('button', { class: 'btn go', style: 'align-self:flex-start', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; toast('ถ้า Windows ถาม ให้กด ใช่', 6000); try { await api('/api/door/fix', {}); toast('อนุญาตแล้ว ลองสแกนใหม่ได้เลย', 5000); } catch (x) { toast(x.message, 7000); } b.disabled = false; } }, 'อนุญาตให้มือถือเข้า');
-export async function loadLyrics() { try { return await api('/api/lyrics'); } catch { return { status: 'none', lines: [], offset: 0 }; } }
+// เนื้อที่ไม่มีเวลา เครื่องหลักกะเวลามาให้ (est) ใช้วิ่งได้เหมือนเนื้อที่มีเวลา
+export const timed = (l) => { if (l.est && l.lines.length) { l.status = 'ok'; l.lines.est = true; } return l; };
+export const tapLine = (ly) => async (line) => { const l = ly(); try { await api('/api/lyrics/tap', { key: l.key, k: line.k, pos: position() }); toast('ตรงท่อนนี้แล้ว จำไว้ให้ครั้งหน้า'); } catch (e) { toast(e.message, 4500); } };
+export async function loadLyrics() { try { return timed(await api('/api/lyrics')); } catch { return { status: 'none', lines: [], offset: 0 }; } }
 
 // ช่องค้นหา ใช้ทั้งมือถือแขกและหน้าควบคุม
 // หมวดเพลงพร้อมใช้ มากับโปรแกรม ไม่ใช้โควตาค้นหา

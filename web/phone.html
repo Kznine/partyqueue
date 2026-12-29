@@ -37,14 +37,15 @@ nav button{position:relative;border-radius:31px;font-weight:600;font-size:15px;l
 <header><h1 id="head" class="cut"></h1><div id="m2"></div></header>
 <section id="s-find"></section>
 <section id="s-queue" hidden><div id="turn"><p id="t1" style="font-weight:500"></p><p id="t2" class="d"></p><p id="t3" style="font-size:16px"></p></div><div id="nowq"></div><ol class="queue"></ol><div id="up"></div><p style="margin-top:18px;text-align:center"><button id="rename" class="btn sm">เปลี่ยนชื่อเล่น</button> <button id="keep" class="btn sm">เซฟไว้หน้าจอ</button> <a id="ctl" class="btn sm" href="/control" style="color:inherit;text-decoration:none" hidden>หน้าควบคุม</a></p></section>
-<section id="ly" hidden><div id="roll"></div><div id="flat"></div></section>
+<p id="esttip" class="sub esttip" hidden>เนื้อเลื่อนโดยประมาณ แตะท่อนที่กำลังร้องเพื่อให้ตรง</p><section id="ly" hidden><div id="roll"></div><div id="flat"></div></section>
 <nav aria-label="เมนูหลัก"><i aria-hidden="true"></i></nav>
 </div>
 <div id="off" role="status" hidden>หลุดจากเครื่องหลัก กำลังต่อใหม่ให้</div>
 <script type="module">
-import { $, h, icon, api, act, live, connect, position, ownMode, backdrop, tint, queueList, searchView, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, pic, toast, face, nye, saved, saveHome } from '/assets/app.js';
+import { $, h, icon, api, act, live, connect, position, ownMode, backdrop, tint, queueList, searchView, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, tapLine, pic, toast, face, nye, saved, saveHome } from '/assets/app.js';
 live.lights = true; const bg = backdrop(); { const a = nye(), b = nye(); a.style.margin = '0 20px 12px'; $('header').after(a); $('#join h1').before(b); } const mode = ownMode(); let me = await api('/api/me').catch(() => ({})), view = 'find', st = null, search, lc = null, ly = {}, lyKey = '';
-const roll = lyricRoll($('#roll'), .4), tidy = smoothClock();
+const mayTap = () => me.host || (st?.now && st.now.byId === me.id);
+const roll = lyricRoll($('#roll'), .4, (l) => mayTap() ? tapLine(() => ly)(l) : toast('ปรับเนื้อได้เฉพาะเพลงของคุณเอง')), tidy = smoothClock();
 for (let i = 0; i < 13; i++) $('#bars').append(h('i', { style: `height:${50 + Math.round(120 * Math.abs(Math.sin(i * .7 + .4)))}px;animation-delay:${-(i * .3).toFixed(2)}s` }));
 const TABS = [['find', 'ค้นหา', 'search'], ['queue', 'คิว', 'queue'], ['ly', 'เนื้อร้อง', 'mic']], tabs = {};
 for (const [k, t, i] of TABS) $('nav').append(tabs[k] = h('button', { onclick: () => go(k) }, icon(i), h('span', {}, t)));
@@ -66,6 +67,7 @@ $('#rename').onclick = join; $('#keep').hidden = saved(); $('#keep').onclick = (
 function draw() {
   if (!st || $('#app').hidden) return; const now = st.now, i = st.queue.findIndex((q) => q.byId === me.id);
   $('#head').textContent = view === 'find' ? 'เลือกเพลงได้เลย' : view === 'queue' ? 'คิวเพลง' : now?.title || 'เนื้อร้อง'; tabs.queue.lastChild.textContent = 'คิว ' + st.queue.length;
+  $('#esttip').hidden = view !== 'ly' || !ly.est || !mayTap();
   const mine = now?.byId === me.id; $('#t1').textContent = mine ? 'ถึงคิวคุณแล้ว' : i < 0 ? 'คุณยังไม่มีเพลงในคิว' : i === 0 ? 'เตรียมตัวได้เลย' : 'ถึงคิวคุณในอีก'; $('#t2').textContent = mine ? 'ร้องเลย' : i < 0 ? 'เลือกเพลงกันเลย' : i === 0 ? 'คุณคือคนถัดไป' : i + 1 + ' เพลง';
   $('#t3').textContent = st.lockMove && !me.host ? 'เจ้าของงานล็อกคิวอยู่' : st.queue.length > 1 ? 'ลากขีดสามขีดเพื่อสลับคิว' : '';
   $('#nowq').replaceChildren(...(now ? [pic(now), h('div', {}, h('div', { class: 'who' }, face(now.by, now.byId), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.by + ' กำลังร้อง'), h('div', { class: 'cut', style: 'font-weight:600' }, now.title))] : [])); if (view === 'queue') list.render(st.queue); $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : []));
@@ -73,6 +75,7 @@ function draw() {
   const k = (now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; lines(); }); }
 }
 function lines() {
+  $('#esttip').hidden = view !== 'ly' || !ly.est || !mayTap();
   $('#ly').classList.toggle('flat', !lc); $('#roll').hidden = !lc; $('#flat').hidden = !!lc; roll.set(lc);
   $('#flat').replaceChildren(...(ly.status === 'plain' ? ly.lines.map((l) => h('p', {}, l.text)) : [h('p', { style: 'text-align:center;padding-top:80px' }, !st?.now ? 'ยังไม่มีเพลงเล่นอยู่' : ly.status === 'loading' ? 'กำลังหาเนื้อร้อง' : 'เพลงนี้ยังไม่มีเนื้อร้อง')]));
 }

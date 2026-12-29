@@ -18,6 +18,7 @@ import (
 type Line struct {
 	T    float64 `json:"t"`
 	Text string  `json:"text"`
+	Gap  bool    `json:"gap,omitempty"` // มีบรรทัดว่างคั่นก่อนท่อนนี้
 }
 
 type Found struct {
@@ -31,14 +32,15 @@ type Found struct {
 }
 
 type Lyrics struct {
-	Status string  `json:"status"` // ok, plain, none, loading
-	Lines  []Line  `json:"lines"`
-	Name   string  `json:"name"`
-	Artist string  `json:"artist"`
-	Pick   int     `json:"pick"`
-	Others []Found `json:"others"`
-	Manual bool    `json:"manual"`
-	Dur    int     `json:"dur"`
+	Status string          `json:"status"` // ok, plain, none, loading
+	Lines  []Line          `json:"lines"`
+	Name   string          `json:"name"`
+	Artist string          `json:"artist"`
+	Pick   int             `json:"pick"`
+	Others []Found         `json:"others"`
+	Manual bool            `json:"manual"`
+	Dur    int             `json:"dur"`
+	Taps   map[int]float64 `json:"taps,omitempty"` // ท่อนที่แตะบอกเวลาไว้
 	V      int
 	At     time.Time
 }
@@ -86,7 +88,7 @@ func parseLRC(s string) []Line {
 		for _, m := range ms {
 			min, _ := strconv.ParseFloat(m[1], 64)
 			sec, _ := strconv.ParseFloat(strings.Replace(m[2], ":", ".", 1), 64)
-			out = append(out, Line{min*60 + sec, text})
+			out = append(out, Line{T: min*60 + sec, Text: text})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].T < out[j].T })
@@ -97,11 +99,12 @@ func parseText(s string) (string, []Line) {
 	if l := parseLRC(s); len(l) > 1 {
 		return "ok", l
 	}
-	out := []Line{}
+	out, gap := []Line{}, false
 	for _, row := range strings.Split(strings.ReplaceAll(s, "\r", ""), "\n") {
 		if row = strings.TrimSpace(row); row != "" {
-			out = append(out, Line{0, row})
+			out = append(out, Line{Text: row, Gap: gap && len(out) > 0})
 		}
+		gap = row == ""
 	}
 	if len(out) == 0 {
 		return "none", out
@@ -239,6 +242,9 @@ func (y *YT) lyricsView() any {
 		f.Raw = ""
 		others = append(others, f)
 	}
+	if l.Status == "plain" {
+		return map[string]any{"status": l.Status, "est": true, "taps": len(l.Taps), "key": now.Key, "by": now.ByID, "lines": guessTimes(l.Lines, float64(now.Dur), l.Taps), "name": l.Name, "artist": l.Artist, "pick": l.Pick, "others": others, "offset": off}
+	}
 	return map[string]any{"status": l.Status, "key": now.Key, "lines": l.Lines, "name": l.Name, "artist": l.Artist, "pick": l.Pick, "others": others, "offset": off, "loose": l.Dur > 0 && now.Dur > 0 && (l.Dur-now.Dur > 5 || now.Dur-l.Dur > 5)}
 }
 
@@ -280,11 +286,13 @@ func (y *YT) setLyrics(c *ctx) (any, error) {
 		for _, f := range l.Others {
 			if f.ID == in.Pick {
 				l.Status, l.Lines = parseText(f.Raw)
+				l.Taps = nil
 				l.Name, l.Artist, l.Pick, l.Dur, l.Manual = f.Name, f.Artist, f.ID, f.Dur, true
 			}
 		}
 	default:
 		l.Status, l.Lines = parseText(in.Text)
+		l.Taps = nil
 		l.Name, l.Artist, l.Pick, l.Dur, l.Manual = "", "", 0, 0, true
 	}
 	if err := y.storeLyrics(s.VID, l); err != nil {
