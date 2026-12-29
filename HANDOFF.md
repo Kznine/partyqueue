@@ -1,4 +1,4 @@
-# ส่งต่องาน: คิวเพลงปาร์ตี้ (PartyQueue) รุ่น 1.9
+# ส่งต่องาน: คิวเพลงปาร์ตี้ (PartyQueue) รุ่น 1.10
 
 ผู้ใช้เขียนภาษาไทย ตอบเป็นไทย ใช้บนคอม Windows เครื่องเดียว มีมิกเซอร์ MAONO AME2 ตัดเสียงร้องที่ตัวเครื่อง
 
@@ -22,7 +22,7 @@
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o PartyQueue.exe .
     go vet ./... && go test ./...
 ชุดทดสอบรันเองบน GitHub Actions (.github/workflows/test.yml) เมื่อส่งขึ้นแบรนช์ claude/** ดูผลที่แท็บ Actions
-- t.py ถึง t9.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
+- t.py ถึง t10.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
 - win.py: เครื่อง Windows จริงของ GitHub ไล่อัปเดตจากรุ่น 1.5 หลายรุ่นติดกัน แถบข้างจากโฟลเดอร์ชื่อไทย และดาวน์โหลด cloudflared ของจริง
 
 ## ข้อจำกัดที่ยึดไว้ (เงื่อนไข YouTube API)

@@ -247,16 +247,23 @@ func (y *YT) setLyrics(c *ctx) (any, error) {
 		Text   string
 		Pick   int
 		Search string
+		VID    string // จับเวลาเสร็จหลังเพลงเปลี่ยนไปแล้ว ก็ยังบันทึกให้ถูกเพลง
 	}
 	if err := c.body(&in); err != nil {
 		return nil, err
 	}
+	if in.VID != "" && !vidRe.MatchString(in.VID) {
+		return nil, fail(400, "ไม่รู้จักเพลงนี้")
+	}
 	y.a.mu.Lock()
-	if y.a.st.Now == nil {
+	if y.a.st.Now == nil && in.VID == "" {
 		y.a.mu.Unlock()
 		return nil, fail(409, "ยังไม่มีเพลงเล่นอยู่")
 	}
-	s := *y.a.st.Now
+	s := Song{VID: in.VID}
+	if in.VID == "" {
+		s = *y.a.st.Now
+	}
 	y.a.mu.Unlock()
 	l, ok := y.loadLyrics(s.VID)
 	if !ok {
