@@ -55,10 +55,52 @@ export const act = (p) => p.catch((e) => { toast(e.message, 4500); });
 
 // ข้อมูลสดจากเครื่องหลัก
 export const live = { st: null, tick: { key: '', pos: 0, live: false }, at: 0 };
+// ---- ธีมปีใหม่: สีทองแดง พลุ ไฟประดับ และนับถอยหลัง เปิดเองช่วง 20 ธ.ค. ถึง 5 ม.ค. เว้นแต่ตั้งไว้เอง
+const season = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 20 || d.getMonth() === 0 && d.getDate() <= 5;
+export const festOn = () => !live.plain && (live.st?.fest === 'on' || live.st?.fest !== 'off' && !!live.st && season());
+let festT = 0, sky = null; const boxes = new Set();
+export function festive() {
+  const on = festOn(); if (on) document.documentElement.dataset.fest = 'ny'; else delete document.documentElement.dataset.fest;
+  if (on && !festT) festT = setInterval(count, 250); if (!on && festT) { clearInterval(festT); festT = 0; } count(); if (on) sky ||= fireworks(); else { sky?.stop(); sky = null; }
+}
+// กล่องนับถอยหลัง วางได้หลายที่ พอถึงเที่ยงคืนเปลี่ยนเป็นคำอวยพร
+export function nye(big) { const b = h('div', { class: 'nye panel' + (big ? ' big' : ''), hidden: true, role: 'timer', 'aria-live': 'off' }, h('p'), h('b', { class: 'd' })); boxes.add(b); count(); return b; }
+function count() {
+  const n = new Date(), on = festOn() && season(n), greet = n.getMonth() === 0, y = n.getFullYear() + (greet ? 543 : 544), s = Math.ceil((new Date(n.getFullYear() + 1, 0, 1) - n) / 1000), two = (v) => String(v).padStart(2, '0');
+  const now = greet && n.getDate() === 1 && n.getHours() === 0 && n.getMinutes() < 2; sky?.party(on && now);
+  for (const b of boxes) {
+    b.hidden = !on; if (!on) continue; const [p, t] = b.children, d = Math.floor(s / 86400), ten = !greet && s <= 10; b.classList.toggle('ten', ten); b.classList.toggle('now', now);
+    const a = greet ? 'สวัสดีปีใหม่' : ten ? 'พร้อมกัน' : 'นับถอยหลังสู่ปี ' + y, v = greet ? String(y) : ten ? String(s) : (d ? d + ' วัน ' : '') + [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].map(two).join(':');
+    if (p.textContent !== a) p.textContent = a; if (t.textContent !== v) { t.textContent = v; if (ten && !still()) t.animate([{ transform: 'scale(1.5)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' }); }
+  }
+}
+// พลุอยู่หลังเนื้อหาเสมอ ไม่ทับวิดีโอ
+function fireworks() {
+  const bg = document.querySelector('.bg'); if (!bg) return null; const c = h('canvas', { class: 'sky' }); bg.append(c); const g = c.getContext('2d'), C = ['#FFD166', '#FF5D73', '#FFF1C9', '#5CD6C8', '#FF9F45'];
+  let W, H, z, id = 0, last = 0, next = 0, many = false, P = [], R = []; const dust = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2, s: Math.random() * 6, v: .004 + Math.random() * .01 }));
+  const size = () => { z = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; c.width = W * z; c.height = H * z; if (still()) draw(performance.now()); };
+  const pop = (x, y) => { const col = C[Math.floor(Math.random() * C.length)], n = 34 + Math.random() * 22, k = Math.min(W, 1500) * (.09 + Math.random() * .06); for (let i = 0; i < n; i++) { const a = i / n * 6.283, v = k * (.75 + Math.random() * .5); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: Math.random() < .2 ? '#FFF1C9' : col }); } };
+  function lights(t) {
+    if (!live.lights) return; const n = Math.max(8, Math.round(W / 74)), y = (x) => 3 + 13 * Math.abs(Math.sin(x / W * Math.PI * Math.round(n / 5))); g.globalAlpha = .55; g.strokeStyle = '#8A6A3A'; g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y(x)); g.stroke();
+    for (let i = 0; i < n; i++) { const x = (i + .5) * W / n, on = .45 + .55 * Math.abs(Math.sin(t / 900 + i * 1.7)); g.fillStyle = C[i % C.length]; g.globalAlpha = on * .28; g.beginPath(); g.arc(x, y(x) + 7, 12, 0, 7); g.fill(); g.globalAlpha = on; g.beginPath(); g.arc(x, y(x) + 7, 4.5, 0, 7); g.fill(); }
+  }
+  function draw(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t; g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, W, H);
+    for (const d of dust) { d.y -= d.v * dt * 3; if (d.y < 0) { d.y = 1; d.x = Math.random(); } g.globalAlpha = .25 + .5 * Math.abs(Math.sin(t / 1300 + d.s)); g.fillStyle = '#FFD166'; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); }
+    if (!still()) {
+      if (t > next && P.length < 900) { R.push({ x: W * (.08 + Math.random() * .84), y: H, to: H * (.1 + Math.random() * .4) }); next = t + (many ? 260 : 3800 + Math.random() * 3500); }
+      R = R.filter((r) => { r.y -= H * .75 * dt; g.globalAlpha = .8; g.fillStyle = '#FFF1C9'; g.fillRect(r.x - 1, r.y, 2, 14); if (r.y < r.to) { pop(r.x, r.y); return false; } return true; });
+      P = P.filter((p) => { p.l -= dt * .62; p.vx *= 1 - dt * 1.3; p.vy = p.vy * (1 - dt * 1.3) + 46 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.l <= 0) return false; g.globalAlpha = p.l * p.l; g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, 1 + p.l * 1.8, 0, 7); g.fill(); return true; });
+    }
+    lights(t);
+  }
+  const loop = (t) => { id = requestAnimationFrame(loop); if (t - last > 30) draw(t); }; size(); addEventListener('resize', size); if (!still()) id = requestAnimationFrame(loop);
+  return { party(v) { if (v && !many) next = 0; many = v; }, stop() { cancelAnimationFrame(id); removeEventListener('resize', size); c.remove(); } };
+}
 export function connect(on) {
   let ver = '';
   const got = (n, d) => {
-    if (n === 'state') { if (ver && ver !== d.ver) { on.update?.(); location.reload(); return; } ver = d.ver; live.st = d; on.state?.(d); }
+    if (n === 'state') { if (ver && ver !== d.ver) { on.update?.(); location.reload(); return; } ver = d.ver; live.st = d; festive(); on.state?.(d); }
     else if (n === 'tick') { live.tick = d; live.at = performance.now(); on.tick?.(d); } else on[n]?.(d);
   };
   const ask = async () => { // ลิงก์สาธารณะส่งแบบต่อเนื่องไม่ได้ จึงถามเป็นรอบ เครื่องหลักตอบทันทีที่มีอะไรเปลี่ยน

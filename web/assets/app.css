@@ -120,3 +120,15 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}.seg .btn{padding:0 8px}
 
 .chan{min-height:32px;margin:-4px 0;color:inherit;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;text-align:start}
+
+/* ธีมปีใหม่ */
+:root[data-fest=ny]{--grad:linear-gradient(120deg,#C2183C,#A8410F);--l1:#B3142F;--l2:#A35A00;--solid:#FFF8E9;--lift:#FFF3DA}
+:root[data-fest=ny][data-mode=dark]{--l1:#FFD166;--l2:#FF8A5C;--solid:#0D1230;--lift:#2B2A5C;--panel:rgba(12,16,46,.6);--sub:#D9D2E4}
+:root[data-fest=ny] .bg{background:linear-gradient(135deg,#FFF0CF,#FFE1D6 48%,#F6DCEB)}
+:root[data-fest=ny] .bg::before{background:linear-gradient(135deg,#0B1236,#1B1040 52%,#3A0C22)}
+:root[data-fest=ny] .bg i{opacity:.34}
+.sky{position:absolute;inset:0;width:100%;height:100%}
+.nye{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;padding:12px 20px;border-radius:24px;flex:none}
+.nye p{font-weight:600}.nye b{color:var(--l1);font-size:1.5em;font-variant-numeric:tabular-nums;white-space:nowrap;display:inline-block}
+.nye.big{margin-top:30px;display:inline-flex;font-size:clamp(20px,1.8vw,34px)}
+.nye.ten,.nye.now{background:var(--grad);color:#fff;flex-direction:column;justify-content:center;text-align:center;padding:20px}.nye.ten b,.nye.now b{color:#fff;font-size:clamp(64px,6vw,120px);line-height:1.1}.nye.now p{font-size:clamp(24px,2vw,38px)}

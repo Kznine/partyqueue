@@ -58,6 +58,7 @@ type State struct {
 	LightOn   bool     `json:"lightOn"`
 	Mode      string   `json:"mode"`
 	VocalOn   bool     `json:"vocalOn"`
+	Fest      string   `json:"fest"` // ธีมปีใหม่: on, off หรือว่าง = เปิดเองช่วงปีใหม่
 	Alts      []string `json:"alts"` // คลิปคาราโอเกะของเพลงที่กำลังเล่น
 	Alt       int      `json:"alt"`
 	LockMove  bool     `json:"lockMove"`
@@ -942,6 +943,8 @@ func (a *App) control(c *ctx) (any, error) {
 		a.st.LyricsOn = in.On
 	case "light":
 		a.st.LightOn = in.On
+	case "fest":
+		a.st.Fest = map[bool]string{true: "on", false: "off"}[in.On]
 	case "vocal":
 		a.st.VocalOn = true
 	case "mode":

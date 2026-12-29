@@ -154,7 +154,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 <dialog id="help"><form method="dialog"><h2>ปุ่มลัด</h2><div class="keys"><kbd>Space</kbd><span>เล่นหรือหยุด</span><kbd>N</kbd><span>เพลงต่อไป</span><kbd>← →</kbd><span>ถอยหรือข้าม 10 วินาที</span><kbd>↑ ↓</kbd><span>เสียงดังหรือเบา</span><kbd>/</kbd><span>ไปช่องค้นหา</span><kbd>V</kbd><span>เปิดหรือปิดเสียงนักร้อง</span><kbd>L</kbd><span>เปิดหรือปิดเนื้อร้องบนทีวี</span><kbd>Ctrl Z</kbd><span>เลิกทำในคิว</span></div><button class="btn go">เข้าใจแล้ว</button></form></dialog>
 <script src="/assets/qrcode.js"></script>
 <script type="module">
-import { $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still } from '/assets/app.js';
+import { $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still, nye, festOn } from '/assets/app.js';
 const PANEL = new URLSearchParams(location.search).get('panel') === '1', DOCK = PANEL && new URLSearchParams(location.search).get('dock') === '1', bg = backdrop(), mode = ownMode(), FULL = DOCK || new URLSearchParams(location.search).get('app') === '1', slim = FULL ? { matches: false } : matchMedia('(max-width:1180px)');
 setTimeout(() => { $('#splash')?.classList.add('out'); setTimeout(() => $('#splash')?.remove(), 700); }, PANEL || still() ? 120 : 850);
 await hostOnly('หน้าควบคุม');
@@ -257,7 +257,7 @@ $('#lyf').onsubmit = (e) => { e.preventDefault(); if ($('#lyq').value.trim()) ac
 $('#saveown').onclick = () => { if ($('#own').value.trim()) act(api('/api/lyrics/set', { text: $('#own').value }).then(() => toast('ใช้เนื้อนี้แล้ว'))); };
 
 // ---- คนในงาน
-const locks = [sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v }))]; locks.forEach((s) => { s.style.width = '100%'; }); $('#locks').append(...locks);
+const locks = [sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v })), sw('ธีมปีใหม่', festOn, (v) => ctl('fest', { on: v }))]; locks.forEach((s) => { s.style.width = '100%'; }); $('#locks').append(...locks);
 $('#sayf').onsubmit = (e) => { e.preventDefault(); if ($('#saytext').value.trim()) act(ctl('say', { text: $('#saytext').value }).then(() => { $('#saytext').value = ''; toast('ส่งขึ้นจอแล้ว'); })); };
 const pubSw = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st.public, (v) => put('public', { on: v })); pubSw.style.width = '100%'; let pk = '';
 function pub() {
@@ -328,9 +328,10 @@ const app = FULL ? (() => {
         x.id !== 'like' && h('button', { class: 'btn', onclick: async () => { const name = await ask('เปลี่ยนชื่อ', 'ชื่อเพลย์ลิสต์', x.name); if (name) act(sets('rename', { id: x.id, name }).then(shelves)); } }, 'เปลี่ยนชื่อ'), x.id !== 'like' && h('button', { class: 'btn', onclick: () => { if (Date.now() - sure < 3000) { open = ''; act(sets('delete', { id: x.id }).then(() => { go('sets'); return shelves(); })); } else { sure = Date.now(); toast('กดลบอีกครั้งเพื่อยืนยัน'); } } }, 'ลบ')),
       x.songs.length ? h('ul', { class: 'hits' }, x.songs.map((s) => row(s, x))) : h('p', { class: 'note sub' }, 'ยังไม่มีเพลง กดไอคอนเพลย์ลิสต์ที่เพลงในคิว หรือที่หน้ากำลังเล่น เพื่อใส่เพลง'));
   }
+  const eve = nye();
   function home() {
     const n = st?.now || L.history[0], sec = (t, l, f, c = 'tiles') => l.length ? [h('h2', {}, t), h('div', { class: c }, l.map(f))] : [];
-    $('#v-home').replaceChildren(...(n ? [h('div', { id: 'hero' }, h('div', {}, h('p', {}, st?.now ? 'กำลังเล่น' : 'ฟังต่อจากครั้งก่อน'), h('h1', { class: 'two' }, n.title), h('button', { class: 'btn', onclick: () => st?.now ? go('np') : one(n) }, st?.now ? 'เปิดหน้ากำลังเล่น' : 'เล่นต่อ')), pic(n))] : [h('div', { class: 'note' }, h('h2', {}, 'เริ่มจากค้นหาเพลงแรก'), h('p', { class: 'sub', style: 'margin:6px 0 14px' }, 'เพลงที่เล่นและเพลย์ลิสต์จะมาอยู่ที่หน้านี้'), h('button', { class: 'btn go', onclick: () => go('find') }, DOCK ? 'เปิด YouTube' : 'ค้นหาเพลง'))]),
+    $('#v-home').replaceChildren(eve, ...(n ? [h('div', { id: 'hero' }, h('div', {}, h('p', {}, st?.now ? 'กำลังเล่น' : 'ฟังต่อจากครั้งก่อน'), h('h1', { class: 'two' }, n.title), h('button', { class: 'btn', onclick: () => st?.now ? go('np') : one(n) }, st?.now ? 'เปิดหน้ากำลังเล่น' : 'เล่นต่อ')), pic(n))] : [h('div', { class: 'note' }, h('h2', {}, 'เริ่มจากค้นหาเพลงแรก'), h('p', { class: 'sub', style: 'margin:6px 0 14px' }, 'เพลงที่เล่นและเพลย์ลิสต์จะมาอยู่ที่หน้านี้'), h('button', { class: 'btn go', onclick: () => go('find') }, DOCK ? 'เปิด YouTube' : 'ค้นหาเพลง'))]),
       ...sec('เพลย์ลิสต์ของคุณ', L.sets.slice(0, 8), setTile), ...sec('แนะนำสำหรับคุณ', picks.slice(0, 10), tile), ...sec('ฟังบ่อย', L.top.slice(0, 10), tile), ...sec('ฟังล่าสุด', plainly(L.history).slice(0, 10), tile));
   }
   const plainly = (l) => { const s = new Set(); return l.filter((x) => !s.has(x.vid) && s.add(x.vid)); };
@@ -364,7 +365,7 @@ const app = FULL ? (() => {
   $('#right').prepend(h('button', { class: 'tg', onclick: tv }, icon('tv', 23), 'จอทีวี'));
   const solo = () => h('button', { class: 'btn sm', onclick: () => act(api('/api/open', { page: 'panel' }).then(() => toast('เปิดหน้าควบคุมอีกหน้าต่างแล้ว'))) }, icon('wide', 19), 'หน้าควบคุมแยกหน้าต่าง');
   // แผงขวา
-  const quick = [sw('เสียงนักร้อง', () => st.vocalOn, (v) => ctl('vocal', { on: v })), sw('เนื้อร้องบนทีวี', () => st.lyricsOn, (v) => ctl('lyrics', { on: v })), sw('แสงตามเพลง', () => st.lightOn, (v) => ctl('light', { on: v })), sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v })), sw('แขกใช้เน็ตไหนก็เข้าได้', () => st.public, (v) => put('public', { on: v })), sw('เล่นต่อเองเมื่อคิวหมด', () => !st.autoOff, (v) => ctl('auto', { on: v }))];
+  const quick = [sw('เสียงนักร้อง', () => st.vocalOn, (v) => ctl('vocal', { on: v })), sw('เนื้อร้องบนทีวี', () => st.lyricsOn, (v) => ctl('lyrics', { on: v })), sw('แสงตามเพลง', () => st.lightOn, (v) => ctl('light', { on: v })), sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v })), sw('แขกใช้เน็ตไหนก็เข้าได้', () => st.public, (v) => put('public', { on: v })), sw('เล่นต่อเองเมื่อคิวหมด', () => !st.autoOff, (v) => ctl('auto', { on: v })), sw('ธีมปีใหม่', festOn, (v) => ctl('fest', { on: v }))];
   $('#qset').append(...quick, h('button', { class: 'btn sm', onclick: () => { timers(); $('#timer').showModal(); } }, icon('clock', 19), 'ตั้งเวลาจบงาน'), h('button', { class: 'btn sm', onclick: () => go('set') }, icon('gear', 19), 'ตั้งค่าทั้งหมด'), solo());
   for (const b of document.querySelectorAll('#qtabs [data-t]')) b.onclick = () => { q.dataset.t = b.dataset.t; for (const x of document.querySelectorAll('#qtabs [data-t]')) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); } };
   const wide = $('#wide'), setWide = (v) => { root.classList.toggle('big', v); wide.replaceChildren(icon('wide', 19), v ? 'ย่อ' : 'ขยาย'); wide.setAttribute('aria-pressed', String(v)); try { localStorage.setItem('kq-wide', v ? '1' : ''); } catch {} for (const t of [16, 200, 450]) setTimeout(pill, t); }; wide.onclick = () => setWide(!root.classList.contains('big')); try { setWide(localStorage.getItem('kq-wide') === '1'); } catch { setWide(false); }
