@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: { t: [t, t2, t3, t4, t5, t6] }
+      matrix: { t: [t, t2, t3, t4, t5, t6, t7] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -25,6 +25,9 @@ jobs:
       - run: |
           timeout 400 python3 tests/${{ matrix.t }}.py 2>&1 | tee /tmp/out.txt
           grep -q '^FAILED 0$' /tmp/out.txt
+      - if: matrix.t == 't7' # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
+        continue-on-error: true
+        run: timeout 120 python3 tests/t7.py real
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.t }}", path: "/tmp/*.png", if-no-files-found: ignore }

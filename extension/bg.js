@@ -1,4 +1,4 @@
-// คลิกขวาที่คลิปใน YouTube แล้วส่งเข้าคิว ไม่ได้แก้หน้าเว็บ YouTube
+// รับคำสั่งจากคลิกขวา ปุ่มลัด และปุ่ม + บนรูปคลิป (add.js) แล้วส่งเข้าคิว
 const HOME = 'http://localhost:8080';
 const WATCH = ['https://www.youtube.com/watch*', 'https://www.youtube.com/shorts/*', 'https://music.youtube.com/watch*', 'https://youtu.be/*'];
 const LISTS = ['https://www.youtube.com/playlist*', 'https://music.youtube.com/playlist*'];
@@ -11,12 +11,17 @@ chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.removeAll(() =>
 const idOf = (url) => { try { const u = new URL(url); const v = u.hostname === 'youtu.be' ? u.pathname.slice(1, 12) : u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/) || [])[1] || ''; return /^[\w-]{11}$/.test(v) ? v : ''; } catch { return ''; } };
 let clear;
 function badge(text, color, title) { chrome.action.setBadgeText({ text }); chrome.action.setBadgeBackgroundColor({ color }); chrome.action.setTitle({ title }); clearTimeout(clear); clear = setTimeout(() => { chrome.action.setBadgeText({ text: '' }); chrome.action.setTitle({ title: 'เปิดแถบคิวเพลง' }); }, 3500); }
-async function send(path, body) {
+async function post(path, body) {
   try {
     const r = await fetch(HOME + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || 'ทำไม่สำเร็จ'); badge('✓', '#1E9E5A', 'เรียบร้อย'); return true;
-  } catch (e) { badge('!', '#D92565', e.message === 'Failed to fetch' ? 'เปิดโปรแกรม PartyQueue ก่อน' : e.message); return false; }
+    if (!r.ok) throw new Error(j.error || 'ทำไม่สำเร็จ'); badge('✓', '#1E9E5A', 'เรียบร้อย'); return { ok: true };
+  } catch (e) { const error = e.message === 'Failed to fetch' ? 'เปิดโปรแกรม PartyQueue ก่อน' : e.message; badge('!', '#D92565', error); return { ok: false, error }; }
 }
+const send = async (path, body) => (await post(path, body)).ok;
+chrome.runtime.onMessage.addListener((m, from, reply) => {
+  if (from.id !== chrome.runtime.id || m?.kq !== 'add' || !/^[\w-]{11}$/.test(m.vid)) return;
+  post('/api/add', { vid: m.vid, next: false }).then(reply); return true; // ตอบทีหลัง
+});
 const addClip = (url, next) => { const vid = idOf(url); return vid ? send('/api/add', { vid, next }) : badge('!', '#D92565', 'หน้านี้ไม่ใช่คลิป YouTube'); };
 chrome.contextMenus.onClicked.addListener((i) => {
   const page = i.menuItemId.startsWith('p'), what = page ? i.menuItemId.slice(1) : i.menuItemId, url = page ? i.pageUrl : i.linkUrl;

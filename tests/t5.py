@@ -10,7 +10,7 @@ def ok(n,c): print('PASS' if c else 'FAIL',n);F[0]+=not c
 L='http://localhost:8080';X=open('/tmp/eid').read()
 try:
   with sync_playwright() as pw:
-    ext='/tmp/inst/PartyQueue-Chrome';ok('วางไฟล์ส่วนขยายข้างโปรแกรม',len(os.listdir(ext))==6 and os.path.getsize(ext+'/manifest.json')>200)
+    ext='/tmp/inst/PartyQueue-Chrome';ok('วางไฟล์ส่วนขยายข้างโปรแกรม',len(os.listdir(ext))==8 and os.path.getsize(ext+'/manifest.json')>200)
     c=pw.chromium.launch_persistent_context('/tmp/prof',channel='chromium',headless=True,args=['--no-proxy-server','--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext],viewport={'width':1440,'height':900},locale='th-TH')
     c.route('https://www.youtube.com/iframe_api',lambda r:r.fulfill(path='/home/claude/test/yt_fake.js',content_type='text/javascript'))
     c.route(re.compile(r'https://www\.youtube\.com/(watch|playlist).*'),lambda r:r.fulfill(body='<title>(3) เพลงทดสอบ - YouTube</title><h1>YouTube จำลอง</h1>',content_type='text/html; charset=utf-8'))
