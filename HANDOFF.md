@@ -1,4 +1,4 @@
-# ส่งต่องาน: คิวเพลงปาร์ตี้ (PartyQueue) รุ่น 1.10
+# ส่งต่องาน: คิวเพลงปาร์ตี้ (PartyQueue) รุ่น 1.11
 
 ผู้ใช้เขียนภาษาไทย ตอบเป็นไทย ใช้บนคอม Windows เครื่องเดียว มีมิกเซอร์ MAONO AME2 ตัดเสียงร้องที่ตัวเครื่อง
 
@@ -22,7 +22,7 @@
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o PartyQueue.exe .
     go vet ./... && go test ./...
 ชุดทดสอบรันเองบน GitHub Actions (.github/workflows/test.yml) เมื่อส่งขึ้นแบรนช์ claude/** ดูผลที่แท็บ Actions
-- t.py ถึง t10.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
+- t.py ถึง t11.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
 - win.py: เครื่อง Windows จริงของ GitHub ไล่อัปเดตจากรุ่น 1.5 หลายรุ่นติดกัน แถบข้างจากโฟลเดอร์ชื่อไทย และดาวน์โหลด cloudflared ของจริง
 
 ## ข้อจำกัดที่ยึดไว้ (เงื่อนไข YouTube API)
@@ -36,6 +36,8 @@ extension/add.js วางปุ่ม + เฉพาะบนรูปคลิ
 - ตัวเล่นในแอปคือ /tv?mini=1 (รหัสจอขึ้นต้น mini-) ลอยตามช่อง .slot ห้ามย้ายใน DOM เพราะวิดีโอจะโหลดใหม่ เปิดจอทีวีแล้วเสียงย้ายไปทีวีเอง
 - เพลงที่ชอบคือ Set ที่ ID เป็น like คำสั่งเพิ่มใน /api/sets/do: new like add drop rename one play
 ส่วนขยายรายงานรุ่นที่ /api/ext/hello และโหลดตัวเองใหม่เมื่อโปรแกรมวางไฟล์ใหม่กว่า แก้ไฟล์ใน extension/ ต้องเพิ่มเลขรุ่นใน manifest.json ทุกครั้ง
+
+เพลย์ลิสต์พร้อมใช้ (1.11): ready.json มี 7 หมวด ready.go เติมความยาวและซ่อนคลิปที่ถูกลบด้วย videos.list (ไม่ใช้โควตาค้นหา) เพิ่มเพลงโดยใส่ vid ของคลิปทางการที่ตรวจแล้ว python3 tests/t11.py real ตรวจว่าคลิปทุกตัวยังอยู่ หมวดมีรหัสขึ้นต้น r- แก้ไม่ได้ ใช้ได้กับ play queue copy
 
 ธีมปีใหม่: State.Fest (on, off, ว่าง = ตามวันที่) ตัววาดอยู่ใน app.js festive() พลุอยู่ใน .bg หลังเนื้อหา ห้ามวางทับวิดีโอ
 

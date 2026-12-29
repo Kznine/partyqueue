@@ -2,3 +2,4 @@ PartyQueue/
 *.zip
 *.exe
 win-out/
+__pycache__/
