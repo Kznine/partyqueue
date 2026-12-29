@@ -96,7 +96,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 #two,#qmain{display:contents}.slot,#qtabs,#qset,#pv[hidden]{display:none}
 #app.full{--rw:380px;grid-template:"nav view queue" minmax(0,1fr) "bar bar bar" auto/212px minmax(0,1fr) var(--rw);gap:10px;padding:10px;transition:grid-template-columns .4s var(--ease)}
 #app.full.big{--rw:720px}#app.full.ytb[data-v=find],#app.full.big{grid-template-columns:76px minmax(0,1fr) var(--rw)}
-.full.ytb[data-v=find] #nav button span,.full.ytb[data-v=find] #brand span,.full.big #nav button span,.full.big #brand span,.full.ytb[data-v=find] .foot,.full.big .foot,.full.ytb[data-v=find] #pls,.full.big #pls{display:none}
+.full.ytb[data-v=find] #nav button span,.full.ytb[data-v=find] #brand span,.full.big #nav button span,.full.big #brand span,#app.full.ytb[data-v=find] #nav .foot,#app.full.big #nav .foot,.full.ytb[data-v=find] #pls,.full.big #pls{display:none}
 .full.ytb[data-v=find] #nav button,.full.big #nav button{padding:0;justify-content:center}
 #app.full #nav{overflow:auto;scrollbar-width:none}#app.full #nav [data-k=q]{display:none}#app.full #q{display:flex;grid-area:queue;background:var(--panel);padding:12px 12px 0;gap:10px}
 .full .slot{display:block;flex:none;width:100%;aspect-ratio:16/9;border-radius:20px;background:#000}.full.big #slot{width:356px;align-self:center}#app.full[data-v=np] #slot{display:none}
@@ -166,7 +166,7 @@ if (FULL) $('#nav').append(h('div', { id: 'pls' }));
 $('#nav').append(h('div', { class: 'foot' }, h('button', { class: 'btn sm', style: 'height:44px', onclick: () => $('#help').showModal() }, 'ปุ่มลัด'), mode));
 function pill() { const b = nb[view]; $('#pill').style.opacity = b ? 1 : 0; if (!b?.offsetWidth) return; $('#pill').style.transform = innerWidth <= 760 ? `translateX(${b.offsetLeft - 6}px)` : `translateY(${b.offsetTop}px)`; $('#pill').style.width = innerWidth <= 760 ? b.offsetWidth + 'px' : ''; }
 function go(k) {
-  if (k === 'q' && !slim.matches) k = 'find'; const from = V.findIndex((v) => v[0] === view), to = V.findIndex((v) => v[0] === k); if (from === to) return; view = k; $('#app').dataset.v = k;
+  if (k === 'q' && !slim.matches) k = 'find'; const from = V.findIndex((v) => v[0] === view), to = V.findIndex((v) => v[0] === k); if (from === to) return; view = k; $('#app').dataset.v = k; if (FULL) try { sessionStorage.setItem('kq-view', k); } catch {}
   for (const n in nb) nb[n].setAttribute('aria-current', n === k ? 'page' : 'false'); for (const [n] of V) if (n !== 'q') $('#v-' + n).hidden = n !== k; pill();
   const e = k === 'q' ? $('#q') : $('#v-' + k); if (from >= 0 && !still()) { const d = to > from ? 1 : -1; e.animate([{ transform: innerWidth <= 760 ? `translateX(${d * 46}px)` : `translateY(${d * 34}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: EASE }); }
   if (k === 'find' && search.idle()) search.home(); if (FULL) app.go(k); if (k === 'sets' || k === 'hist') shelves(); if (k === 'set' || k === 'ppl' || k === 'sets') settings();
@@ -213,7 +213,7 @@ const autoSw = sw('เล่นต่อเองเมื่อคิวหม�
 const BY = [['mix', 'ผสม'], ['artist', 'ศิลปินเดียวกัน'], ['mood', 'แนวเดียวกัน'], ['library', 'คลังของงาน']], MO = [['', 'ตามเพลงล่าสุด'], ['fun', 'สนุก เต้นได้'], ['sad', 'ช้าซึ้ง อกหัก'], ['luk', 'ลูกทุ่ง หมอลำ'], ['all', 'ร้องด้วยกัน'], ['kara', 'คาราโอเกะ'], ['inter', 'สากล']];
 let ak = '', uk = null, un = '', ut;
 function queue() {
-  const n = st.queue.length; if ($('#qn').textContent !== `คิว ${n} เพลง`) { $('#qn').textContent = `คิว ${n} เพลง`; pop($('#qn')); } nb.q.lastChild.textContent = n ? 'คิว ' + n : 'คิว'; $('#none').hidden = n > 0 || !!st.up; list.render(st.queue);
+  const n = st.queue.length; if ($('#qn').textContent !== `คิว ${n} เพลง`) { $('#qn').textContent = `คิว ${n} เพลง`; pop($('#qn')); } if (nb.q) nb.q.lastChild.textContent = n ? 'คิว ' + n : 'คิว'; $('#none').hidden = n > 0 || !!st.up; list.render(st.queue);
   if (st.undo !== un) { un = st.undo; clearTimeout(ut); $('#undo').hidden = !un; $('#undo span').textContent = un + 'แล้ว'; if (un) ut = setTimeout(() => { $('#undo').hidden = true; }, 12000); }
   autoSw.draw(); const k = [st.autoOff, st.autoBy, st.autoMood, !st.now].join(), up = n ? null : st.up, u = up?.key || '';
   if (u !== uk) { uk = u; const b = h('button', { class: 'btn sm fix', onclick: async () => { b.disabled = true; await act(ctl('autoSkip')); b.disabled = false; } }, 'เปลี่ยน'); $('#up').replaceChildren(...(up ? [upRow(up, b)] : [])); if (up && !still()) $('#up').firstChild.animate([{ transform: 'translateX(50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: EASE }); }
@@ -401,7 +401,7 @@ function draw() {
   pub(); player(); queue(); if (FULL) app.draw(); locks.forEach((s) => s.draw()); search.sync(st); tint(bg, st.now?.vid); $('#newv').hidden = !st.newVer; $('#newv p').textContent = `มีรุ่นใหม่ ${st.newVer}`;
   const k = (st.now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { const song = lyKey.slice(0, 12) !== k.slice(0, 12); lyKey = k; loadLyrics().then((l) => { if (k === lyKey) { ly = l; lyrics(); if (FULL) app.lyrics(); } }); if (song && view === 'hist') shelves(); }
 }
-connect({ state(s) { st = s; draw(); }, toast({ text }) { toast(text); } }); go(FULL ? 'home' : PANEL ? 'q' : 'find'); if (FULL) { shelves(); app.start(); }
+connect({ state(s) { st = s; draw(); }, toast({ text }) { toast(text); } }); let was = ''; try { was = FULL ? sessionStorage.getItem('kq-view') || '' : ''; } catch {} go(FULL ? (was && was !== 'list' ? was : 'home') : PANEL ? 'q' : 'find'); if (FULL) { shelves(); app.start(); }
 </script>
 </body>
 </html>

@@ -222,6 +222,7 @@ connect({
   toast({ text }) { const n = $('#news'); n.textContent = text; if (!still()) n.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 500 }); clearTimeout(newsT); newsT = setTimeout(() => { n.textContent = ''; }, 7000); },
   say({ text }) { if (!on) return; const e = $('#say'); e.textContent = text; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 6000); }
 });
+if (MINI) addEventListener('pagehide', () => { try { if (on) sessionStorage.setItem('kq-go', '1'); } catch {} }); // YouTube โหลดหน้าใหม่ทั้งหน้าแล้วเล่นต่อที่เดิม
 window.kqBegin = () => { if (!on) $('#begin').click(); }; window.kqOn = () => on; window.kqPoke = () => { if (on && ready && st?.playing && ![1, 3].includes(player.getPlayerState())) player.playVideo(); };
 try { if (sessionStorage.getItem('kq-go')) { sessionStorage.removeItem('kq-go'); $('#begin').click(); } } catch {}
 </script>
