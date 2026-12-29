@@ -14,7 +14,7 @@ def shot(p,n):
     b=p.screenshot(path=f'/tmp/g_{n}.png')
     if os.environ.get('SHOW'): # พิมพ์รูปย่อลง log ไว้ดูหน้าตา
         from PIL import Image
-        im=Image.open(io.BytesIO(b)).convert('RGB');im.thumbnail((1100,900));o=io.BytesIO();im.save(o,'JPEG',quality=55);print('SHOT',n,base64.b64encode(o.getvalue()).decode(),flush=True)
+        im=Image.open(io.BytesIO(b)).convert('RGB');im.thumbnail((1100,900));o=io.BytesIO();im.save(o,'JPEG',quality=55);open('/tmp/shots.txt','a').write(f'SHOT {n} {base64.b64encode(o.getvalue()).decode()}\n')
 I='<img style="width:100%;height:100%;display:block;background:#468">'
 PAGE='''<!doctype html><meta charset=utf-8><title>YouTube</title><style>body{margin:0}ytd-app{display:block;height:2000px}#masthead-container{position:fixed;top:0;width:100%;height:56px;background:#eee}.c{display:inline-block;width:300px;height:170px;margin:70px 8px 0}.c>a{display:block;width:300px;height:170px}</style>
 <ytd-app><div id=masthead-container></div><div class=c><a id=a0 href="/watch?v=demoSong000">'''+I+'''</a></div><div class=c><a id=a1 href="/watch?v=demoSong001">'''+I+'''</a></div></ytd-app>'''
@@ -53,7 +53,7 @@ try:
         y.wait_for_timeout(1500);g=y.evaluate(G);h=H(f);print(g,h);ok('หน้าค้นหาอยู่ในช่องกลาง ไม่ทับกัน',g['hole'] and inside(g,h,'app','head') and g['top']!='kqdock')
         y.mouse.move(500,400);y.mouse.wheel(0,700);y.wait_for_timeout(2500)
         for k in range(6):
-            p=y.evaluate("k=>{const b=[...document.querySelectorAll('a>.kqadd')].map(b=>[b.getBoundingClientRect(),b.dataset.v]).filter(([r])=>r.width&&r.top>80&&r.top<innerHeight-160)[k];return b&&[b[0].left+18,b[0].top+18,b[1]]}",k)
+            p=y.evaluate("k=>{const b=[...document.querySelectorAll('a>.kqadd')].map(b=>[b.getBoundingClientRect(),b.dataset.v]).filter(([r])=>r.width&&r.top>80&&r.top<innerHeight-160&&(e=>e&&e.closest('.kqadd'))(document.elementFromPoint(r.left+18,r.top+18)))[k];return b&&[b[0].left+18,b[0].top+18,b[1]]}",k)
             if not p: break
             y.mouse.click(p[0],p[1]);y.wait_for_timeout(1600);print('say',p[2],y.evaluate("document.querySelector('#kqsay')?.textContent"))
             if len(Q())>=2: break

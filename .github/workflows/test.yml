@@ -30,6 +30,8 @@ jobs:
       - if: always() && (matrix.t == 't7' || matrix.t == 't8') # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
         continue-on-error: true
         run: timeout 120 python3 tests/${{ matrix.t }}.py real
+      - if: always() && env.SHOW != ''
+        run: cat /tmp/shots.txt || true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.t }}", path: "/tmp/*.png", if-no-files-found: ignore }
