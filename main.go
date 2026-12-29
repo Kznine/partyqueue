@@ -747,6 +747,7 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("/api/suggest", a.api(member, "GET", func(c *ctx) (any, error) {
 		return map[string]any{"songs": a.yt.suggest(cleanText(c.r.URL.Query().Get("q"), 120))}, nil
 	}))
+	m.HandleFunc("/api/ready", a.api(member, "GET", func(c *ctx) (any, error) { return map[string]any{"cats": a.yt.readyList()}, nil }))
 	m.HandleFunc("/api/home", a.api(member, "GET", func(c *ctx) (any, error) { return a.yt.home(), nil }))
 	m.HandleFunc("/api/add", a.api(member, "POST", func(c *ctx) (any, error) {
 		var in struct {

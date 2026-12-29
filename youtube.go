@@ -53,6 +53,7 @@ type YT struct {
 	hc      *http.Client
 	api     string
 	oembed  string
+	readyAt time.Time
 	img     string
 	lrc     string
 	cache   map[string]cached // คำค้น -> ผล
@@ -611,8 +612,8 @@ func (y *YT) suggest(q string) []Song {
 	y.mu.Lock()
 	defer y.mu.Unlock()
 	seen := map[string]bool{}
-	try := func(s Song) {
-		t := strings.ToLower(s.Title + " " + s.Channel)
+	try := func(s Song, more string) {
+		t := strings.ToLower(s.Title + " " + s.Channel + " " + more)
 		if seen[s.VID] || y.bad[s.VID] || isMix(s) && !askMixRe.MatchString(q) || s.Dur > 0 && s.Dur < 60 {
 			return
 		}
@@ -624,13 +625,18 @@ func (y *YT) suggest(q string) []Song {
 		seen[s.VID] = true
 		out = append(out, s)
 	}
+	for _, r := range ready {
+		for _, s := range y.readyLocked(r) {
+			try(s, r.Name+" "+r.Tags)
+		}
+	}
 	for _, src := range y.lib {
 		for _, s := range src.Songs {
-			try(s)
+			try(s, "")
 		}
 	}
 	for _, c := range y.songs {
-		try(c.Songs[0])
+		try(c.Songs[0], "")
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Views != out[j].Views {

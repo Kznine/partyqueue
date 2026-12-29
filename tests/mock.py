@@ -9,9 +9,10 @@ V={}
 CH={}
 for i,(t,c,d) in enumerate(T):
     V['demoSong%03d'%i]=dict(t=t,c=c,d=d,v=48_000_000//(i+1),e=i!=7)
+R={s['vid']:dict(t=s['title']+' - '+s['channel'],c=s['channel'],d=200+i,v=900+i,e=True) for i,s in enumerate(s for r in json.load(open('/home/claude/app/ready.json',encoding='utf8')) for s in r['songs']) if s['vid']!='VHRxqJlu6Cc'} # ตัวที่หายไปแทนคลิปที่ถูกลบ
 def cid(c): return 'UC'+hashlib.md5(c.encode()).hexdigest()[:22]
 def vid(k):
-    x=V[k];return {'id':k,'snippet':{'title':x['t'],'channelTitle':x['c'],'categoryId':'24' if 'REACTION' in x['t'] else '10','channelId':cid(x['c'])},'topicDetails':{'topicCategories':['https://en.wikipedia.org/wiki/Music']+(['https://en.wikipedia.org/wiki/Pop_music'] if x['d']%2 else ['https://en.wikipedia.org/wiki/Rock_music'])},'contentDetails':{'duration':'PT%dM%dS'%divmod(x['d'],60)},'statistics':{'viewCount':str(x['v'])},'status':{'embeddable':x['e']},'player':{'embedWidth':'1920','embedHeight':'803' if k=='demoSong000' else '1080'}}
+    x=V.get(k) or R[k];return {'id':k,'snippet':{'title':x['t'],'channelTitle':x['c'],'categoryId':'24' if 'REACTION' in x['t'] else '10','channelId':cid(x['c'])},'topicDetails':{'topicCategories':['https://en.wikipedia.org/wiki/Music']+(['https://en.wikipedia.org/wiki/Pop_music'] if x['d']%2 else ['https://en.wikipedia.org/wiki/Rock_music'])},'contentDetails':{'duration':'PT%dM%dS'%divmod(x['d'],60)},'statistics':{'viewCount':str(x['v'])},'status':{'embeddable':x['e']},'player':{'embedWidth':'1920','embedHeight':'803' if k=='demoSong000' else '1080'}}
 LY=['คืนนี้เพลงยังไม่จบ','ไฟทุกดวงยังรอเธออยู่','ขยับเข้ามาใกล้ใกล้','ร้องให้ดังกว่าเมื่อวาน','เดี๋ยวพรุ่งนี้ค่อยว่ากัน','อยากให้คืนนี้ยาวนานกว่าทุกคืนที่เราเคยนั่งมองดาวด้วยกันบนดาดฟ้าตึกเก่าหลังนั้น','ลมบนดาดฟ้าพัดเบาเบา','คืนนี้ยังไม่กลับ']
 LRC='\n'.join('[%02d:%05.2f] %s'%(int((3+i*4.2)//60),(3+i*4.2)%60,LY[i%8]) for i in range(48))
 PAL=[('#FF7A6B','#FFDD2D','#D9418C','#7A2BC4'),('#19B5D8','#FFFFFF','#1579D0','#1C46B8'),('#7A2BC4','#FF9EC2','#5A1CA0','#3C1384'),('#FF9EC2','#FFFFFF','#FF6FA0','#C93A86'),('#FFB02E','#FFF3B0','#FF7A3D','#D94A4A'),('#2BC4A0','#FFF3B0','#1C9A8A','#136B78')]
@@ -32,7 +33,7 @@ class H(BaseHTTPRequestHandler):
             N['search']+=1;N['q']=q['q'];w=[x for x in q['q'].lower().split() if x[0]!='-' and x not in('เพลงไทย','ฮิต','official','mv','เพลงลูกทุ่ง','หมอลำ')]
             l=[k for k,x in V.items() if all(a in (x['t']+x['c']).lower() for a in w)] or ([] if 'zzz' in q['q'] else list(V))
             return out({'items':[{'id':{'videoId':k}} for k in l]})
-        if p=='/api/videos': return out({'items':[vid(k) for k in (list(V)[2:8] if 'chart' in q else q['id'].split(',')) if k in V]})
+        if p=='/api/videos': return out({'items':[vid(k) for k in (list(V)[2:8] if 'chart' in q else q['id'].split(',')) if k in V or k in R]})
         if p=='/api/channels': return out({'items':[{'snippet':{'title':'ร้องตามได้เลย'},'contentDetails':{'relatedPlaylists':{'uploads':'UUxx'}}}]})
         if p=='/api/playlistItems': return out({'items':[{'contentDetails':{'videoId':k}} for k in (list(V)[8:12] if q['playlistId']=='UUxx' else [k for k in V if 'UU'+cid(V[k]['c'])[2:]==q['playlistId']])]})
         if p=='/oembed':

@@ -254,15 +254,23 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		}
 		song = plain([]Song{s})[0]
 	}
+	var pack []Song
+	packName := ""
+	if isReady(in.ID) {
+		if in.Do != "play" && in.Do != "queue" && in.Do != "copy" {
+			return nil, fail(409, "หมวดนี้มากับโปรแกรม แก้ไม่ได้ กดเก็บเป็นของฉันก่อนแล้วแก้ได้เลย")
+		}
+		packName, pack = a.yt.readySongs(in.ID)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	at := -1
 	for i := range a.cfg.Sets {
 		if a.cfg.Sets[i].ID == in.ID {
-			at = i
+			at, pack = i, a.cfg.Sets[i].Songs
 		}
 	}
-	if at < 0 && in.Do != "save" && in.Do != "new" && in.Do != "like" && in.Do != "one" {
+	if at < 0 && packName == "" && in.Do != "save" && in.Do != "new" && in.Do != "like" && in.Do != "one" {
 		return nil, fail(404, "ไม่พบชุดเพลงนี้")
 	}
 	n := 0
@@ -289,6 +297,15 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		}
 		a.cfg.Sets = append([]Set{{randHex(4), name, l[max(0, len(l)-200):]}}, a.cfg.Sets...)
 		n = len(l)
+	case "copy": // เก็บหมวดพร้อมใช้ไว้เป็นเพลย์ลิสต์ของตัวเอง
+		if packName == "" {
+			return nil, fail(400, "ไม่รู้จักคำสั่งนี้")
+		}
+		if len(a.cfg.Sets) >= 60 {
+			return nil, fail(409, "บันทึกได้ไม่เกิน 60 ชุด")
+		}
+		a.cfg.Sets = append([]Set{{randHex(4), packName, plain(pack)}}, a.cfg.Sets...)
+		n = len(pack)
 	case "new":
 		name := cleanText(in.Name, 40)
 		if name == "" {
@@ -344,7 +361,7 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		a.nextLocked()
 		n = 1
 	case "play": // เล่นทั้งเพลย์ลิสต์แทนคิวเดิม กดเลิกทำเพื่อเอาคิวเดิมกลับได้
-		l := append([]Song{}, a.cfg.Sets[at].Songs...)
+		l := append([]Song{}, pack...)
 		if len(l) == 0 {
 			return nil, fail(409, "เพลย์ลิสต์นี้ยังไม่มีเพลง")
 		}
@@ -364,7 +381,7 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		}
 	case "queue":
 		a.undoLocked("ใส่ชุดเพลง")
-		n = a.enqueueLocked(a.cfg.Sets[at].Songs, c)
+		n = a.enqueueLocked(pack, c)
 	case "delete":
 		a.cfg.Sets = append(a.cfg.Sets[:at:at], a.cfg.Sets[at+1:]...)
 	default:

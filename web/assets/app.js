@@ -274,7 +274,13 @@ export function lyricRoll(box, at = .5) {
 export async function loadLyrics() { try { return await api('/api/lyrics'); } catch { return { status: 'none', lines: [], offset: 0 }; } }
 
 // ช่องค้นหา ใช้ทั้งมือถือแขกและหน้าควบคุม
-const MOOD = [['สนุก เต้นได้', 'เพลงไทย สนุก เต้น official mv', '#FFC24B,#FF8A5C', '#2A1245'], ['ช้าซึ้ง อกหัก', 'เพลงไทย เศร้า อกหัก official mv', '#3F54D9,#7A2BE0', '#fff'], ['ลูกทุ่ง หมอลำ', 'เพลงลูกทุ่ง หมอลำ official mv', '#D92565,#B02BC4', '#fff'], ['ร้องด้วยกัน', 'เพลงไทย ยุค 90 official mv', '#7CE0E8,#9FB4FF', '#2A1245'], ['คาราโอเกะ', 'คาราโอเกะ เพลงไทย', '#8F2BD9,#5B35E8', '#fff'], ['สากล', 'english pop hits official music video', '#FF9EC2,#FFC7A6', '#2A1245']];
+// หมวดเพลงพร้อมใช้ มากับโปรแกรม ไม่ใช้โควตาค้นหา
+let packs = null, packsAt = 0;
+export function ready() {
+  if (!packs || Date.now() - packsAt > 600000) { packsAt = Date.now(); packs = api('/api/ready').then((r) => r.cats).catch((e) => { packs = null; throw e; }); }
+  return packs;
+}
+export const cats = (l, open) => h('div', { class: 'moods' }, l.map((c) => h('button', { 'data-cat': c.id, style: `background:linear-gradient(120deg,${c.bg});color:${c.fg}`, onclick: () => open(c) }, h('b', {}, c.name), h('span', {}, c.songs.length + ' เพลง'))));
 export function searchView(root, { host, flyTo }) {
   const input = h('input', { type: 'search', id: 'find', enterkeyhint: 'search', autocomplete: 'off', placeholder: 'ค้นหาใน YouTube หรือวางลิงก์', 'aria-label': 'ค้นหาใน YouTube หรือวางลิงก์' });
   const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = false, last = null, home = null;
@@ -299,13 +305,13 @@ export function searchView(root, { host, flyTo }) {
 
   async function drawHome() {
     const me = ++turn; if (home) show(home());
-    let d; try { d = await api('/api/home'); } catch (e) { if (me === turn) show(note(e.message)); return; } if (me !== turn) return;
+    let d, rd; try { [d, rd] = await Promise.all([api('/api/home'), ready().catch(() => [])]); } catch (e) { if (me === turn) show(note(e.message)); return; } if (me !== turn) return;
     home = () => [
       !live.st?.hasKey && note(host ? 'ใส่ YouTube API key ในแท็บตั้งค่า เพื่อเปิดการค้นหา ระหว่างนี้วางลิงก์คลิปได้เลย' : 'ตอนนี้เพิ่มเพลงได้ด้วยการวางลิงก์คลิปจาก YouTube'),
       d.picks.length > 0 && h('h2', {}, 'เข้ากับปาร์ตี้ตอนนี้'),
       d.picks.length > 0 && h('ul', { class: 'rail' }, d.picks.map((s) => h('li', {}, (() => { const e = shot({ ...s, dur: 0 }), b = add(s); b.className = 'btn sm'; e.append(b); return e; })(), h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, s.why)))),
-      live.st?.hasKey && h('h2', {}, 'อยากร้องแนวไหน'),
-      live.st?.hasKey && h('div', { class: 'moods' }, MOOD.map(([t, q, bg, fg]) => h('button', { style: `background:linear-gradient(120deg,${bg});color:${fg}`, onclick: () => run(q, t) }, t))),
+      rd.length > 0 && h('h2', {}, 'เลือกตามหมวด'),
+      rd.length > 0 && cats(rd, (c) => category(c, rd)),
       d.hits.length > 0 && h('h2', {}, 'เพลงฮิตในไทย'), d.hits.length > 0 && h('ul', { class: 'hits' }, d.hits.map(hit))
     ];
     show(home());
@@ -317,6 +323,14 @@ export function searchView(root, { host, flyTo }) {
     l.length ? h('ul', { class: 'cards' }, l.map((s, i) => h('li', { class: 'card', style: `animation-delay:${Math.min(i, 8) * 60}ms` }, shot(s), h('div', { class: 'cap' }, h('div', {}, h('b', { class: 'two' }, s.title), h('div', { class: 'sub' }, s.chId ? h('button', { class: 'chan', 'aria-label': 'ดูเพลงทั้งหมดของ ' + s.channel, onclick: () => artist(s) }, s.channel) : s.channel, s.views ? ', ' + views(s.views) : '')), host && add(s, true), add(s)))))
       : note(only ? 'ไม่มีคลิปคาราโอเกะในผลชุดนี้' : 'ไม่พบเพลงนี้ใน YouTube ลองพิมพ์ให้สั้นลง หรือวางลิงก์คลิป', only && h('button', { class: 'btn go', style: 'margin-top:14px', onclick: () => run(last.q + ' คาราโอเกะ') }, 'ค้นแบบคาราโอเกะ')),
     l.length > 0 && h('p', { class: 'sub', style: 'text-align:center' }, 'ผลการค้นหาจาก YouTube'));
+  }
+  // หมวดพร้อมใช้: สลับหมวดได้จากแถบบน เพลงขึ้นทันที
+  function category(c, all) {
+    clearTimeout(timer); turn++; only = false; input.value = ''; last = { songs: c.songs, mix: [], q: c.q, name: c.name, cat: c.id }; (root.closest('section') || root).scrollTop = 0;
+    const bar = h('div', { class: 'chips' }, h('button', { class: 'btn sm', onclick: () => { last = null; drawHome(); }, 'aria-label': 'กลับไปหน้าค้นหา' }, icon('x', 16)), ...all.map((x) => h('button', { class: 'btn sm' + (x === c ? ' go' : ''), 'aria-pressed': String(x === c), onclick: () => category(x, all) }, x.name)));
+    show(bar, h('div', { class: 'head' }, h('h2', {}, c.name), host && c.songs.length > 0 && h('button', { class: 'btn sm fix', onclick: () => act(api('/api/sets/do', { do: 'queue', id: c.id }).then((r) => toast(r.count ? `ใส่คิวแล้ว ${r.count} เพลง` : 'ทุกเพลงอยู่ในคิวแล้ว'))) }, 'ใส่คิวทั้งหมวด')),
+      h('ul', { class: 'hits' }, c.songs.map(hit)), live.st?.hasKey && h('button', { class: 'btn', onclick: () => run(c.q, c.name) }, icon('search', 19), 'หาเพิ่มใน YouTube'));
+    const on = bar.querySelector('.go'); bar.scrollLeft = on.offsetLeft - bar.offsetLeft - 60;
   }
   async function run(q, name) {
     q = q.trim(); if (!q) return; clearTimeout(timer); const me = ++turn; only = false; if (!name) input.value = q; input.blur();

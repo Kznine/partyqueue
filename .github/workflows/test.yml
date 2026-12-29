@@ -9,10 +9,10 @@ jobs:
   browser: # ชุดทดสอบเบราว์เซอร์เดิม แยกเครื่องกันจึงรันพร้อมกันได้
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env: { SHOW: "" } # ใส่ 1 เพื่อพิมพ์รูปหน้าจอของ t8 ลง log (t8, t9)
+    env: { SHOW: "1" } # ใส่ 1 เพื่อพิมพ์รูปหน้าจอของ t8 ลง log (t8, t9)
     strategy:
       fail-fast: false
-      matrix: { t: [t, t2, t3, t4, t5, t6, t7, t8, t9, t10] }
+      matrix: { t: [t, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -27,7 +27,7 @@ jobs:
           timeout 400 python3 tests/${{ matrix.t }}.py 2>&1 | tee /tmp/out.txt
           grep -A40 -m1 'DATA RACE' /tmp/kq.log || true
           grep -q '^FAILED 0$' /tmp/out.txt
-      - if: always() && (matrix.t == 't7' || matrix.t == 't8') # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
+      - if: always() && (matrix.t == 't7' || matrix.t == 't8' || matrix.t == 't11') # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
         continue-on-error: true
         run: timeout 120 python3 tests/${{ matrix.t }}.py real
       - if: always() && env.SHOW != ''
