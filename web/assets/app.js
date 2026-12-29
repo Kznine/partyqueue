@@ -78,8 +78,8 @@ function count() {
 function fireworks() {
   const bg = document.querySelector('.bg'); if (!bg) return null; const c = h('canvas', { class: 'sky' }); bg.append(c); const g = c.getContext('2d'), C = ['#FFD166', '#FF5D73', '#FFF1C9', '#5CD6C8', '#FF9F45'];
   let W, H, z, id = 0, last = 0, next = 0, many = false, P = [], R = []; const dust = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2, s: Math.random() * 6, v: .004 + Math.random() * .01 }));
-  const size = () => { z = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; c.width = W * z; c.height = H * z; if (still()) draw(performance.now()); };
-  const pop = (x, y) => { const col = C[Math.floor(Math.random() * C.length)], n = 34 + Math.random() * 22, k = Math.min(W, 1500) * (.09 + Math.random() * .06); for (let i = 0; i < n; i++) { const a = i / n * 6.283, v = k * (.75 + Math.random() * .5); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: Math.random() < .2 ? '#FFF1C9' : col }); } };
+  const size = () => { z = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; c.width = W * z; c.height = H * z; g.lineCap = 'round'; if (still()) draw(performance.now()); };
+  const pop = (x, y) => { const col = C[Math.floor(Math.random() * C.length)], n = 80 + Math.random() * 40, k = Math.min(W, 1500) * (.17 + Math.random() * .1); for (let i = 0; i < n; i++) { const a = i / n * 6.283, v = k * (.12 + .88 * Math.sqrt(Math.random())); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: Math.random() < .2 ? '#FFF1C9' : col }); } };
   function lights(t) {
     if (!live.lights) return; const n = Math.max(8, Math.round(W / 74)), y = (x) => 3 + 13 * Math.abs(Math.sin(x / W * Math.PI * Math.round(n / 5))); g.globalAlpha = .55; g.strokeStyle = '#8A6A3A'; g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y(x)); g.stroke();
     for (let i = 0; i < n; i++) { const x = (i + .5) * W / n, on = .45 + .55 * Math.abs(Math.sin(t / 900 + i * 1.7)); g.fillStyle = C[i % C.length]; g.globalAlpha = on * .28; g.beginPath(); g.arc(x, y(x) + 7, 12, 0, 7); g.fill(); g.globalAlpha = on; g.beginPath(); g.arc(x, y(x) + 7, 4.5, 0, 7); g.fill(); }
@@ -88,9 +88,9 @@ function fireworks() {
     const dt = Math.min(.12, (t - last) / 1000); last = t; g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, W, H);
     for (const d of dust) { d.y -= d.v * dt * 3; if (d.y < 0) { d.y = 1; d.x = Math.random(); } g.globalAlpha = .25 + .5 * Math.abs(Math.sin(t / 1300 + d.s)); g.fillStyle = '#FFD166'; g.beginPath(); g.arc(d.x * W, d.y * H, d.r, 0, 7); g.fill(); }
     if (!still()) {
-      if (t > next && P.length < 900) { R.push({ x: W * (.08 + Math.random() * .84), y: H, to: H * (.1 + Math.random() * .4) }); next = t + (many ? 260 : 3800 + Math.random() * 3500); }
+      if (t > next && P.length < 1500) { R.push({ x: W * (.08 + Math.random() * .84), y: H, to: H * (.15 + Math.random() * .6) }); next = t + (many ? 260 : 3800 + Math.random() * 3500); }
       R = R.filter((r) => { r.y -= H * .75 * dt; g.globalAlpha = .8; g.fillStyle = '#FFF1C9'; g.fillRect(r.x - 1, r.y, 2, 14); if (r.y < r.to) { pop(r.x, r.y); return false; } return true; });
-      P = P.filter((p) => { p.l -= dt * .62; p.vx *= 1 - dt * 1.3; p.vy = p.vy * (1 - dt * 1.3) + 46 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.l <= 0) return false; g.globalAlpha = p.l * p.l; g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, 1 + p.l * 1.8, 0, 7); g.fill(); return true; });
+      P = P.filter((p) => { p.l -= dt * .62; p.vx *= 1 - dt * 1.3; p.vy = p.vy * (1 - dt * 1.3) + 46 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.l <= 0) return false; g.globalAlpha = Math.min(1, p.l * 1.5); g.strokeStyle = p.col; g.lineWidth = 1.2 + p.l * 1.8; g.beginPath(); g.moveTo(p.x - p.vx * .07, p.y - p.vy * .07); g.lineTo(p.x, p.y); g.stroke(); return true; });
     }
     lights(t);
   }
