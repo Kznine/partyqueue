@@ -22,9 +22,11 @@ X='/tmp/inst/PartyQueue-Chrome'
 try:
   with sync_playwright() as pw:
     man=json.load(open(X+'/manifest.json'));new=man['version']
-    if not REAL: json.dump(dict(man,version='1.1.9'),open(X+'/manifest.json','w'))
+    run=lambda:subprocess.Popen(['/tmp/inst/kq'],env=E,stdout=lg,stderr=lg)
+    if not REAL: a.terminate();a.wait();json.dump(dict(man,version='1.1.9'),open(X+'/manifest.json','w')) # Chrome เปิดอยู่ก่อนพร้อมส่วนขยายรุ่นเก่า
     c=pw.chromium.launch_persistent_context('/tmp/prof',channel='chromium',headless=True,args=['--no-proxy-server','--no-sandbox','--disable-extensions-except='+X,'--load-extension='+X],viewport={'width':1440,'height':860},locale='th-TH')
     if not c.service_workers: c.wait_for_event('serviceworker')
+    if not REAL: c.new_page().wait_for_timeout(1500);a=run();time.sleep(1.2)
     print('Chromium',c.browser.version if c.browser else '',flush=True)
     ct=c.new_page();ct.goto('http://localhost:8080/control');ct.wait_for_timeout(500);ST=lambda:ct.evaluate('import("/assets/app.js").then(m=>m.live.st)');SE=lambda:ct.evaluate('fetch("/api/settings").then(r=>r.json())')
     Q=lambda:[s['vid'] for s in ([ST()['now']] if ST()['now'] else [])+ST()['queue']]
@@ -54,11 +56,11 @@ try:
     else:
         c.route(re.compile(r'https://www\.youtube\.com/.*'),lambda r:r.fulfill(body=PAGE,content_type='text/html; charset=utf-8'))
         ct.wait_for_timeout(800);ok('ส่วนขยายรุ่นเก่าไม่เปิดหน้าต่างเดียว',SE()['dock'] is False)
-        json.dump(man,open(X+'/manifest.json','w'));y.goto('https://www.youtube.com/?kq=1') # โปรแกรมวางไฟล์ใหม่ไว้แล้ว
+        ok('โปรแกรมวางไฟล์รุ่นใหม่ให้แล้ว',json.load(open(X+'/manifest.json'))['version']==new);y.goto('https://www.youtube.com/?kq=1')
         for _ in range(60):
             if SE()['dock']: break
             ct.wait_for_timeout(200)
-        f=frame(80);ok('ส่วนขยายโหลดตัวเองใหม่แล้วแถบกลับมา',bool(f) and SE()['dock'] is True);y.wait_for_timeout(700)
+        f=frame(80);print([w.url for w in c.service_workers],SE()['dock'],y.evaluate(G),[x.url for x in y.frames]);ok('ส่วนขยายโหลดตัวเองใหม่แล้วแถบกลับมา',bool(f) and SE()['dock'] is True);y.wait_for_timeout(700)
         g=y.evaluate(G);ok(f'YouTube ซ้าย คิวขวา ไม่ทับกัน {g}',g['dock']==[1080,1440,360] and g['app'][1]==1080 and g['head'][1]==1080)
         for i in('#a0','#a1'): r=y.locator(i).bounding_box();y.mouse.click(r['x']+26,r['y']+26);y.wait_for_timeout(700)
         ok('กด + แล้วขึ้นในแถบขวา','คืนนี้' in f.inner_text('#title') and 'ทะเล' in f.inner_text('.queue') and Q()==['demoSong000','demoSong001'])

@@ -27,7 +27,7 @@ jobs:
           timeout 400 python3 tests/${{ matrix.t }}.py 2>&1 | tee /tmp/out.txt
           grep -A40 -m1 'DATA RACE' /tmp/kq.log || true
           grep -q '^FAILED 0$' /tmp/out.txt
-      - if: matrix.t == 't7' || matrix.t == 't8' # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
+      - if: always() && (matrix.t == 't7' || matrix.t == 't8') # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
         continue-on-error: true
         run: timeout 120 python3 tests/${{ matrix.t }}.py real
       - if: always()
