@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="th" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จอทีวี คิวเพลงปาร์ตี้</title>
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+body{font-size:18px}
+#stage{height:100dvh;min-height:600px;padding:28px;display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,460px);gap:28px}
+main{display:flex;flex-direction:column;gap:18px;min-height:0}
+#top{display:flex;gap:32px;align-items:center;flex:none}
+#video{position:relative;flex:none;width:54%;aspect-ratio:16/9;transition:width .8s var(--ease),height .8s var(--ease)}
+#glow{position:absolute;inset:-18%;pointer-events:none;opacity:.3;will-change:transform,opacity;transition:background 1.5s}
+#screen{position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#000}
+#screen iframe,#screen>div{width:100%;height:100%;border:0;display:block}
+#info{flex:1;display:flex;flex-direction:column;gap:14px}
+#singer{display:flex;align-items:center;gap:12px;font-weight:600;font-size:clamp(18px,1.5vw,28px)}
+#title{font-size:clamp(28px,3.1vw,60px);line-height:1.25}
+#artist{font-size:clamp(18px,1.5vw,28px)}
+#time{display:flex;align-items:center;gap:12px;font-size:16px;font-variant-numeric:tabular-nums}
+#time div{flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}#time i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--l1),var(--l2))}
+.nolyr #top{flex:1;min-height:0;flex-direction:column;align-items:stretch;gap:20px}
+.nolyr #video{align-self:center}
+.nolyr #info{flex:none}
+#words{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.nolyr #words{display:none}
+#lines{flex:1;font-size:clamp(34px,4.6vw,96px)}
+#plain{font-size:clamp(22px,2.4vw,46px);line-height:1.7;font-weight:500;white-space:pre-line}
+#dock{flex:none;display:flex;gap:10px;align-items:center;padding:10px;border-radius:42px;background:var(--panel);transition:opacity .5s,transform .7s var(--ease)}
+#dock .sw{padding:0 8px;gap:10px;font-size:17px;white-space:nowrap}
+.quiet{cursor:none}.quiet #dock{opacity:0;transform:translateY(20px)}
+aside{display:flex;flex-direction:column;gap:18px;min-height:0;overflow:hidden}
+#scan{display:flex;gap:18px;align-items:center}#scan>div:first-child,#big>div{background:#fff;border-radius:20px;padding:11px;flex:none}#scan svg{display:block;width:clamp(100px,8vw,160px)}
+#scan h2{font-size:clamp(20px,1.7vw,32px);white-space:nowrap}
+#qs{flex:1;min-height:0;overflow:auto;scrollbar-width:none;padding:2px;margin:-2px}
+#qs .queue .q:first-child{background:var(--grad);color:#fff}#qs .queue .q:first-child .who{color:#fff}#qs .queue .q.drag{background:var(--lift);color:var(--ink)}
+#news{min-height:28px;font-size:16px;color:var(--sub)}
+#idle,#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:clamp(40px,7vw,120px);padding:48px clamp(40px,6vw,120px)}
+#idle h1{font-size:clamp(48px,6.4vw,124px);line-height:1.22}
+#idle p{font-size:clamp(20px,1.8vw,34px)}
+#bars{display:flex;align-items:center;gap:10px;height:clamp(120px,22vh,240px);margin-bottom:26px}#bars i{flex:0 1 16px;border-radius:10px;background:linear-gradient(var(--l1),var(--l2));animation:wave 2.4s ease-in-out infinite alternate}
+@keyframes wave{from{transform:scaleY(.35)}}
+#big{flex:0 1 440px;text-align:center;border-radius:44px;padding:26px}#big>div{border-radius:28px;padding:26px}#big svg{display:block;width:100%}#big p{margin-top:16px}
+#start{z-index:20;flex-direction:column;gap:22px;text-align:center;background:var(--solid)}
+#start h1{font-size:clamp(40px,5vw,80px)}#start .btn{min-height:74px;padding:0 46px;border-radius:38px;font-size:26px}
+#wipe{position:fixed;inset:0;z-index:15;background:linear-gradient(125deg,#D92565,#A72BC4 48%,#5B35E8);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;clip-path:circle(0% at 8% 92%);visibility:hidden}
+#wipe p{font-size:clamp(24px,2.4vw,46px);font-weight:600}#wipe h1{font-size:clamp(44px,6vw,120px);line-height:1.3;max-width:20em}
+#say{position:fixed;inset:0;z-index:16;display:grid;place-items:center;padding:60px;background:var(--grad);color:#fff;text-align:center;font-size:clamp(44px,6vw,110px)}
+dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background:var(--solid);color:var(--ink)}dialog::backdrop{background:rgba(20,5,40,.6)}dialog form{display:flex;flex-direction:column;gap:14px}
+@media(max-width:1000px){#stage{height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr)}#top{flex-wrap:wrap}#words{min-height:260px}#dock{flex-wrap:wrap}#idle{position:static;min-height:100dvh;flex-direction:column}}
+</style>
+</head>
+<body>
+<div id="stage" hidden>
+<main>
+<div id="top">
+<div id="video"><div id="glow"></div><div id="screen"><div id="yt"></div></div></div>
+<div id="info"><div id="singer"></div><div><h1 id="title" class="two"></h1><p id="artist" class="sub"></p></div><div id="time"><span></span><div><i></i></div><span></span></div></div>
+</div>
+<section id="words" aria-label="เนื้อร้อง"><div id="lines"></div><p id="plain" hidden></p></section>
+<div id="dock"></div>
+</main>
+<aside class="panel">
+<div id="scan"><div></div><div><h2>สแกน<br>เพื่อเพิ่มเพลง</h2><p class="sub">ไม่ต้องโหลดแอป</p></div></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2>คิวถัดไป</h2><span class="sub" id="count"></span></div>
+<div id="qs"><ol class="queue"></ol><div id="up"></div><p id="empty" class="note sub">คิวว่าง สแกนแล้วเพิ่มเพลงได้เลย</p></div>
+<p id="news" class="cut" role="status"></p>
+</aside>
+</div>
+<div id="idle" hidden><div><div id="bars" aria-hidden="true"></div><h1>ใครร้อง<br>เพลงแรกดี</h1><p class="sub" style="margin-top:14px">สแกน ใส่ชื่อเล่น แล้วเลือกเพลงได้เลย</p></div><div id="big" class="panel"><div></div><p style="font-weight:600"></p><p class="sub" style="margin-top:2px;font-size:18px"></p></div></div>
+<div id="start" hidden><h1>พร้อมเริ่มปาร์ตี้</h1><p id="why" style="font-size:20px;max-width:34em">เปิดหน้านี้บนเครื่องที่ต่อทีวีและลำโพง ถ้าอยากไม่มีโฆษณา ให้ล็อกอิน YouTube Premium ในเบราว์เซอร์นี้ก่อน</p><div id="net" style="width:min(440px,90vw)"></div><button class="btn go" id="begin">เริ่มปาร์ตี้</button><a href="/control" id="open" style="color:inherit">เปิดหน้าควบคุมในหน้าต่างใหม่</a></div>
+<div id="wipe" role="status"><p></p><h1></h1><p></p></div>
+<div id="say" class="d" role="status" hidden></div>
+<dialog id="opts"><form method="dialog"><h2>แสงตามเสียงเพลง</h2><label for="mic">ฟังเสียงจาก</label><select id="mic"></select><p class="sub">เลือก MAONO AME2 ถ้ามีในรายการ หรือใช้ไมค์ของคอมก็ได้ เสียงใช้ขยับแสงเท่านั้น ไม่บันทึกและไม่ส่งออกไปไหน</p><button class="btn go">เสร็จแล้ว</button></form></dialog>
+<script src="/assets/qrcode.js"></script>
+<script type="module">
+import { $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, sw, ctl, still, toast } from '/assets/app.js';
+const bg = backdrop(); await hostOnly('จอทีวี');
+const id = Math.random().toString(36).slice(2, 12);
+let st = null, on = false, player = null, ready = false, key = '', vid = '', quietUntil = 0, busy = false, resume = 0;
+let ly = { status: 'none' }, lc = null, lyKey = '', shown = -1, level = 0;
+const report = (d, x = {}) => api('/api/tv', { do: d, tv: id, key, ...x }).catch(() => {});
+
+// ---- ปุ่มบนจอ
+const playB = h('button', { class: 'btn go', style: 'min-width:128px', onclick: () => act(ctl('play', { on: !st.playing })) });
+const nextB = h('button', { class: 'btn', onclick: () => act(ctl('next')) }, icon('next', 20), 'เพลงต่อไป');
+const mode = modeButton(() => st?.mode || 'dark', (m) => { st.mode = m; act(ctl('mode', { text: m })); });
+const sws = [sw('เสียงนักร้อง', () => st.vocalOn, (v) => ctl('vocal', { on: v })), sw('แสงตามเพลง', () => st.lightOn, (v) => ctl('light', { on: v })), sw('เนื้อร้อง', () => st.lyricsOn, (v) => ctl('lyrics', { on: v }))];
+const ib = (n, l, f) => h('button', { class: 'ic', 'aria-label': l, onclick: f }, icon(n));
+$('#dock').append(playB, nextB, h('div', { style: 'flex:1' }), ...sws, mode, ib('gear', 'ตั้งค่าแสงตามเสียง', openOpts), ib('full', 'เต็มจอ', full));
+function full() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); }
+const anyNet = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st?.public, (v) => api('/api/settings/set', { do: 'public', on: v })); anyNet.style.cssText = 'width:100%;font-size:20px'; $('#net').append(anyNet);
+let idleT; const wake = () => { document.body.classList.remove('quiet'); clearTimeout(idleT); idleT = setTimeout(() => { if (on && !$('#dock').matches(':focus-within')) document.body.classList.add('quiet'); }, 5000); };
+for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, wake); wake();
+const list = queueList($('.queue'), { canMove: () => true, move: (k, before) => api('/api/move', { key: k, before }), scroller: () => $('#qs') });
+for (let i = 0; i < 18; i++) $('#bars').append(h('i', { style: `height:${30 + Math.round(68 * Math.abs(Math.sin(i * .62 + .5)))}%;animation-delay:${-(i * .27).toFixed(2)}s` }));
+
+// ---- ตัวเล่น YouTube ของจริง
+const apiReady = new Promise((ok) => { window.onYouTubeIframeAPIReady = ok; });
+const tag = h('script', { src: 'https://www.youtube.com/iframe_api' }); tag.onerror = () => toast('โหลดตัวเล่น YouTube ไม่ได้ ตรวจอินเทอร์เน็ต', 9000); document.head.append(tag);
+$('#open').onclick = (e) => { e.preventDefault(); api('/api/open', { page: 'control' }).catch(() => { if (!window.open('/control', 'kq-control', 'popup,width=1280,height=860')) location.href = '/control'; }); };
+const want = () => !st?.now ? '' : !st.vocalOn && st.alts[st.alt] ? st.alts[st.alt] : st.now.vid;
+$('#begin').onclick = async () => {
+  if (!document.fullscreenElement) full(); $('#begin').disabled = true; await apiReady;
+  if (!player) await new Promise((ok) => { player = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { ready = true; ok(); }, onStateChange: change, onError: broke } }); });
+  $('#begin').disabled = false; on = true; key = vid = ''; resume = live.tick.key === st.now?.key ? live.tick.pos : 0;
+  await act(api('/api/tv', { do: 'start', tv: id })); listen(); draw();
+};
+function change(e) {
+  if (e.data === 1) try { player.setOption('captions', 'track', {}); } catch {} // มีเนื้อร้องบนจออยู่แล้ว ไม่ต้องขึ้นคำบรรยายซ้อน
+  if (!on || busy) return;
+  if (e.data === 0) { report('ended'); return; }
+  if ((e.data === 1 || e.data === 2) && performance.now() > quietUntil) { const p = e.data === 1; setTimeout(() => { if (performance.now() > quietUntil && player.getPlayerState() === e.data && p !== st.playing) report('playing', { playing: p }); }, 450); }
+}
+function broke(e) { if (!on) return; if (e.data === 153) { toast('YouTube ไม่รู้จักหน้านี้ ให้เปิดผ่าน http://localhost', 9000); return; } report('error', { code: e.data }); }
+const hush = () => { quietUntil = performance.now() + 2500; };
+async function sync() {
+  if (!on || !ready) return; const now = st.now, v = want();
+  if (!now) { if (key) { key = vid = ''; player.stopVideo(); } return; }
+  if (now.key !== key) {
+    const at = resume; resume = 0; key = now.key; vid = v; busy = true; player.pauseVideo(); if (!at) await curtain(now); if (key !== now.key) return; busy = false; hush();
+    vid = want(); st.playing ? player.loadVideoById({ videoId: vid, startSeconds: at }) : player.cueVideoById({ videoId: vid, startSeconds: at });
+  } else if (v !== vid && !busy) { vid = v; hush(); player.loadVideoById({ videoId: v, startSeconds: player.getCurrentTime() || 0 }); }
+  if (busy) return; player.setVolume(st.volume);
+  const ps = player.getPlayerState(); if (st.playing && (ps === 2 || ps === 5)) { hush(); player.playVideo(); } if (!st.playing && (ps === 1 || ps === 3)) { hush(); player.pauseVideo(); }
+}
+setInterval(() => { if (on && ready && !busy && key) { const p = player.getCurrentTime?.() || 0; report('tick', { pos: p, dur: Math.round(player.getDuration?.() || 0) }); } }, 1000);
+// ถ้าเบราว์เซอร์ไม่ยอมเริ่มเล่นเอง ลองสั่งซ้ำ แล้วบอกวิธีแก้บนจอ
+let stuck = 0;
+setInterval(() => {
+  if (!on || !ready || busy || !key || !st?.playing || [1, 3, 0].includes(player.getPlayerState())) { stuck = 0; return; }
+  if (++stuck === 2) { hush(); player.playVideo(); } if (stuck === 4) toast('เบราว์เซอร์ยังไม่ยอมเล่นเอง กดปุ่มเล่นบนวิดีโอหนึ่งครั้ง', 9000);
+}, 1500);
+async function curtain(s) {
+  const w = $('#wipe'), [a, t, c] = w.children; a.textContent = s.byId === 'auto' ? 'เพลงต่อไป' : `ถึงคิว ${s.by} แล้ว`; t.textContent = s.title; c.textContent = s.channel; if (still()) return;
+  if (document.hidden) return; // หน้าต่างถูกซ่อน แอนิเมชันจะไม่เดิน จึงเล่นเพลงเลย
+  w.style.visibility = 'visible'; const e = 'cubic-bezier(.65,0,.2,1)';
+  [a, t, c].forEach((x, i) => x.animate([{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 900, delay: 200 + i * 90, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+  w.animate([{ clipPath: 'circle(0% at 8% 92%)' }, { clipPath: 'circle(150% at 8% 92%)' }], { duration: 850, easing: e, fill: 'forwards' }); await new Promise((r) => setTimeout(r, 2150)); // จับเวลาเอง ไม่รอแอนิเมชัน เพลงจึงไม่ค้างถ้าสลับไปแท็บอื่น
+  w.animate([{ clipPath: 'circle(150% at 92% 8%)' }, { clipPath: 'circle(0% at 92% 8%)' }], { duration: 850, easing: e, fill: 'forwards' }); setTimeout(() => { if (!busy) w.style.visibility = 'hidden'; }, 850);
+}
+
+// กรอบวิดีโอเท่าสัดส่วนจริงของคลิป จึงไม่มีแถบดำที่ตัวเล่นเติมเอง
+function fit() {
+  const t = $('#top'), v = $('#video'), r = st?.ratio || 16 / 9; if (!t.clientWidth) return; const small = innerWidth <= 1000, big = $('#stage').classList.contains('nolyr');
+  const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r));
+  v.style.aspectRatio = 'auto'; v.style.width = Math.round(w) + 'px'; v.style.height = Math.round(w / r) + 'px';
+}
+addEventListener('resize', fit); document.fonts?.ready.then(fit);
+
+// ---- วาดหน้าจอ
+const roll = lyricRoll($('#lines')), tidy = smoothClock(); let lastUrl = '', claimed = -9999;
+function draw() {
+  if (!st) return; setMode(st.mode); mode.draw(); const now = st.now, other = on && st.tv && st.tv !== id;
+  if (other) { on = false; player?.pauseVideo(); $('#why').textContent = 'ปาร์ตี้เปิดอยู่ที่หน้าจออื่น กดเริ่มเพื่อย้ายมาจอนี้'; }
+  if (on && !st.tv && performance.now() - claimed > 3000) { claimed = performance.now(); api('/api/tv', { do: 'start', tv: id }).catch(() => {}); } // โปรแกรมเพิ่งเปิดใหม่
+  $('#start').hidden = on; $('#idle').hidden = !on || !!now; $('#stage').hidden = !now;
+  if (st.url !== lastUrl) { lastUrl = st.url; $('#scan>div').replaceChildren(qr(st.url)); $('#big>div').replaceChildren(qr(st.url)); }
+  const net = st.pub === 'on'; $('#big p').textContent = net ? 'ใช้เน็ตไหนก็เข้าได้' : 'หรือพิมพ์ ' + st.url.replace('http://', ''); $('#big p:last-child').textContent = net ? 'เน็ตมือถือหรือ Wi-Fi ก็ได้' : st.pub === 'starting' ? 'กำลังเปิดลิงก์ให้เข้าจากเน็ตไหนก็ได้' : 'ต้องต่อ Wi-Fi เดียวกับเครื่องนี้'; $('#scan .sub').textContent = net ? 'ใช้เน็ตไหนก็ได้' : 'ต่อ Wi-Fi เดียวกัน'; anyNet.draw();
+  playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 20), st.playing ? 'หยุด' : 'เล่น'); sws.forEach((s) => s.draw());
+  $('#count').textContent = st.queue.length + ' เพลง'; $('#empty').hidden = st.queue.length > 0 || !!st.up; $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : [])); if (now) list.render(st.queue);
+  tint(bg, now?.vid); $('#stage').classList.toggle('nolyr', !st.lyricsOn || ['none', 'loading'].includes(ly.status) || ly.key !== now?.key);
+  if (now) { $('#title').textContent = now.title; $('#artist').textContent = now.channel; $('#singer').replaceChildren(face(now.by, now.byId, 38), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : `${now.by} กำลังร้อง`); $('#time').lastElementChild.textContent = now.dur ? clock(now.dur) : ''; }
+  fit(); const k = (now?.key || '') + st.lyricsRev + want(); if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; shown = -1; $('#plain').hidden = l.status !== 'plain'; $('#lines').hidden = l.status !== 'ok'; draw(); roll.set(lc); }); }
+  sync();
+}
+bg.addEventListener('tint', (e) => { $('#glow').style.background = `radial-gradient(closest-side,${e.detail[0]},transparent)`; });
+
+// ---- แสงตามเสียงจริงจาก AME2 หรือไมค์
+let au = null, avg = 0, beat = 0, buf;
+async function listen(ask) {
+  let d = ''; try { d = localStorage.getItem('kq-mic') || ''; } catch {} au?.s.getTracks().forEach((t) => t.stop()); au?.c.close(); au = null; if (!d || !navigator.mediaDevices) return;
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: d === 'default' ? undefined : { exact: d }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); const c = new AudioContext(), n = c.createAnalyser(); n.fftSize = 1024; n.smoothingTimeConstant = .4; c.createMediaStreamSource(s).connect(n); c.resume(); buf = new Uint8Array(n.frequencyBinCount); au = { s, c, n }; }
+  catch { if (ask) toast('ใช้ช่องเสียงนี้ไม่ได้ ตรวจการอนุญาตไมค์ในเบราว์เซอร์', 6000); }
+}
+async function openOpts() {
+  const s = $('#mic'); let cur = ''; try { cur = localStorage.getItem('kq-mic') || ''; } catch {}
+  if (navigator.mediaDevices) { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); } catch {} }
+  const ds = (await navigator.mediaDevices?.enumerateDevices().catch(() => []) || []).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  s.replaceChildren(h('option', { value: '' }, 'ปิด (แสงไหลช้า ๆ ตามปกติ)'), ...ds.map((d, i) => h('option', { value: d.deviceId }, d.label || 'ช่องเสียง ' + (i + 1)))); s.value = cur; if (s.selectedIndex < 0) s.value = '';
+  s.onchange = () => { try { localStorage.setItem('kq-mic', s.value); } catch {} listen(true); }; $('#opts').showModal();
+}
+function sound() {
+  if (!au || !st?.lightOn || still()) return 0; au.n.getByteFrequencyData(buf); let v = 0; for (let i = 1; i < 9; i++) v += buf[i]; v /= 8 * 255;
+  avg += (v - avg) * .03; const hit = Math.max(0, Math.min(1, (v - avg * 1.02) * 6)); beat = hit > beat ? beat + (hit - beat) * .5 : beat * .9; return beat;
+}
+
+// ---- วาดเนื้อร้องทุกเฟรม
+const pulse = bg.firstChild, glow = $('#glow');
+function frame() {
+  requestAnimationFrame(frame); const b = sound(); level += (b - level) * .4;
+  pulse.style.transform = `scale(${1 + level * .1})`; glow.style.transform = `scale(${1 + level * .09})`; glow.style.opacity = st?.lightOn ? .3 + level * .5 : 0;
+  if (!st?.now || !on) return; const p = !busy && ready ? tidy(player.getCurrentTime?.() || 0, player.getPlayerState?.() === 1) : 0;
+  $('#time').firstElementChild.textContent = clock(p); $('#time i').style.width = st.now.dur ? Math.min(100, p / st.now.dur * 100) + '%' : 0;
+  if (!st.lyricsOn || ly.key !== st.now.key) return;
+  if (ly.status === 'plain') { const n = ly.lines.length, i = Math.max(0, Math.min(n - 4, Math.floor(p / (st.now.dur || 240) * n) - 1)); if (i !== shown) { shown = i; $('#plain').textContent = ly.lines.slice(i, i + 4).map((l) => l.text).join('\n'); } return; }
+  if (lc) roll.draw(p - ly.offset);
+}
+frame(); let newsT;
+addEventListener('keydown', (e) => { if (!on || e.target.closest('input,select,dialog,.grip') || e.ctrlKey || e.metaKey) return; if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); act(ctl('play', { on: !st.playing })); } if (e.code === 'KeyN') act(ctl('next')); if (e.code === 'KeyL') act(ctl('lyrics', { on: !st.lyricsOn })); if (e.code === 'KeyF') full(); });
+connect({
+  update() { try { if (on) sessionStorage.setItem('kq-go', '1'); } catch {} },
+  state(s) { st = s; draw(); }, seek({ pos }) { if (on && ready && key) { hush(); player.seekTo(pos, true); } },
+  toast({ text }) { const n = $('#news'); n.textContent = text; if (!still()) n.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 500 }); clearTimeout(newsT); newsT = setTimeout(() => { n.textContent = ''; }, 7000); },
+  say({ text }) { if (!on) return; const e = $('#say'); e.textContent = text; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 6000); }
+});
+try { if (sessionStorage.getItem('kq-go')) { sessionStorage.removeItem('kq-go'); $('#begin').click(); } } catch {}
+</script>
+</body>
+</html>

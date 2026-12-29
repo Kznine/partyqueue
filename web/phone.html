@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="th" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>คิวเพลงปาร์ตี้</title>
+<script>try{document.documentElement.dataset.mode=localStorage.getItem('kq-mode')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{}</script>
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+#app{max-width:620px;height:100dvh;margin:auto;display:flex;flex-direction:column}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(18px + env(safe-area-inset-top)) 20px 12px 24px}header h1{font-size:28px}#m2{flex:none}
+section{flex:1;min-height:0;overflow-y:auto;padding:4px 20px calc(130px + env(safe-area-inset-bottom));scrollbar-width:none;animation:in .7s var(--ease);-webkit-mask-image:linear-gradient(#000 calc(100% - 125px),transparent calc(100% - 70px));mask-image:linear-gradient(#000 calc(100% - 125px),transparent calc(100% - 70px))}
+.search{overflow-x:clip}h2{font-size:21px}
+nav{position:fixed;left:max(20px,calc(50vw - 290px));right:max(20px,calc(50vw - 290px));bottom:calc(18px + env(safe-area-inset-bottom));height:76px;padding:7px;border-radius:38px;background:var(--solid);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));transition:background-color .6s;z-index:10}
+nav i{position:absolute;left:7px;top:7px;width:calc((100% - 14px)/3);height:62px;border-radius:31px;background:var(--grad);transition:transform .7s var(--ease)}
+nav button{position:relative;border-radius:31px;font-weight:600;font-size:15px;line-height:1.3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}nav [aria-current=page]{color:#fff}
+#turn{border-radius:28px;background:linear-gradient(125deg,#D92565,#A72BC4 55%,#5B35E8);color:#fff;padding:20px 24px;margin-bottom:14px}#turn .d{font-size:38px;line-height:1.3}
+#nowq{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:0 6px}#nowq img{flex:none;width:72px;height:54px;border-radius:14px;object-fit:cover}
+#join{height:100dvh;max-width:480px;margin:auto;padding:24px 26px calc(34px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+#bars{flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;gap:9px}#bars i{width:14px;border-radius:8px;background:linear-gradient(var(--l1),var(--l2));animation:wave 2.2s ease-in-out infinite alternate}@keyframes wave{from{transform:scaleY(.35)}}
+#join h1{font-size:clamp(34px,11vw,46px);line-height:1.25}#join input{height:62px;font-size:21px}#join .btn{height:62px;font-size:21px;border-radius:31px}
+#ly{padding:0 24px 84px}#ly>div{height:100%;font-size:clamp(29px,8.4vw,40px)}#ly .roll p{transform-origin:left center}
+#ly.flat{overflow-y:auto;padding-bottom:130px}#ly.flat>div{height:auto}#ly.flat p{font-size:22px;padding:6px 0}
+#off{position:fixed;inset:auto 0 0;z-index:40;padding:14px;text-align:center;background:var(--ink);color:var(--solid);font-weight:600}
+</style>
+</head>
+<body>
+<form id="join" hidden><div style="display:flex;justify-content:flex-end" id="m1"></div><div id="bars" aria-hidden="true"></div><h1>คืนนี้<br>ร้องเพลงอะไรดี</h1><label for="name" style="font-weight:500;font-size:18px;margin-top:10px">ชื่อเล่นของคุณ</label><input id="name" type="text" maxlength="20" autocomplete="nickname" placeholder="เช่น มายด์"><button class="btn go">เข้าห้องเพลง</button><p class="sub" style="text-align:center">ชื่อนี้จะขึ้นบนจอเมื่อถึงคิวคุณ</p></form>
+<div id="app" hidden>
+<header><h1 id="head" class="cut"></h1><div id="m2"></div></header>
+<section id="s-find"></section>
+<section id="s-queue" hidden><div id="turn"><p id="t1" style="font-weight:500"></p><p id="t2" class="d"></p><p id="t3" style="font-size:16px"></p></div><div id="nowq"></div><ol class="queue"></ol><div id="up"></div><p style="margin-top:18px;text-align:center"><button id="rename" class="btn sm">เปลี่ยนชื่อเล่น</button> <a id="ctl" class="btn sm" href="/control" style="color:inherit;text-decoration:none" hidden>หน้าควบคุม</a></p></section>
+<section id="ly" hidden><div id="roll"></div><div id="flat"></div></section>
+<nav aria-label="เมนูหลัก"><i aria-hidden="true"></i></nav>
+</div>
+<div id="off" role="status" hidden>หลุดจากเครื่องหลัก กำลังต่อใหม่ให้</div>
+<script type="module">
+import { $, h, icon, api, act, live, connect, position, ownMode, backdrop, tint, queueList, searchView, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, pic, toast, face } from '/assets/app.js';
+const bg = backdrop(), mode = ownMode(); let me = await api('/api/me').catch(() => ({})), view = 'find', st = null, search, lc = null, ly = {}, lyKey = '';
+const roll = lyricRoll($('#roll'), .4), tidy = smoothClock();
+for (let i = 0; i < 13; i++) $('#bars').append(h('i', { style: `height:${50 + Math.round(120 * Math.abs(Math.sin(i * .7 + .4)))}px;animation-delay:${-(i * .3).toFixed(2)}s` }));
+const TABS = [['find', 'ค้นหา', 'search'], ['queue', 'คิว', 'queue'], ['ly', 'เนื้อร้อง', 'mic']], tabs = {};
+for (const [k, t, i] of TABS) $('nav').append(tabs[k] = h('button', { onclick: () => go(k) }, icon(i), h('span', {}, t)));
+const list = queueList($('.queue'), {
+  canMove: () => !live.st.lockMove || me.host, me: () => me.id, scroller: () => $('#s-queue'), move: (key, before) => api('/api/move', { key, before }),
+  extra: (s, mine) => mine || me.host ? [h('button', { class: 'ic', 'aria-label': 'เอาเพลง ' + s.title + ' ออก', onclick: () => act(api('/api/remove', { key: s.key })) }, icon('x', 20))] : []
+});
+function go(k) {
+  view = k; TABS.forEach(([n], i) => { $(n === 'ly' ? '#ly' : '#s-' + n).hidden = n !== k; tabs[n].setAttribute('aria-current', n === k ? 'page' : 'false'); if (n === k) $('nav i').style.transform = `translateX(${i * 100}%)`; });
+  if (k === 'find' && search.idle()) search.home(); draw();
+}
+function enter() {
+  $('#join').hidden = true; $('#app').hidden = false; $('#m2').append(mode); $('#ctl').hidden = !me.host;
+  if (!search) search = searchView($('#s-find'), { host: false, flyTo: () => tabs.queue }); go(view);
+}
+function join() { $('#app').hidden = true; $('#join').hidden = false; $('#m1').append(mode); $('#name').value = me.joined ? me.name : ''; }
+$('#join').onsubmit = async (e) => { e.preventDefault(); try { me = { ...me, ...await api('/api/join', { name: $('#name').value }), joined: true }; enter(); } catch (x) { toast(x.message); } };
+$('#rename').onclick = join;
+function draw() {
+  if (!st || $('#app').hidden) return; const now = st.now, i = st.queue.findIndex((q) => q.byId === me.id);
+  $('#head').textContent = view === 'find' ? 'เลือกเพลงได้เลย' : view === 'queue' ? 'คิวเพลง' : now?.title || 'เนื้อร้อง'; tabs.queue.lastChild.textContent = 'คิว ' + st.queue.length;
+  const mine = now?.byId === me.id; $('#t1').textContent = mine ? 'ถึงคิวคุณแล้ว' : i < 0 ? 'คุณยังไม่มีเพลงในคิว' : i === 0 ? 'เตรียมตัวได้เลย' : 'ถึงคิวคุณในอีก'; $('#t2').textContent = mine ? 'ร้องเลย' : i < 0 ? 'เลือกเพลงกันเลย' : i === 0 ? 'คุณคือคนถัดไป' : i + 1 + ' เพลง';
+  $('#t3').textContent = st.lockMove && !me.host ? 'เจ้าของงานล็อกคิวอยู่' : st.queue.length > 1 ? 'ลากขีดสามขีดเพื่อสลับคิว' : '';
+  $('#nowq').replaceChildren(...(now ? [pic(now), h('div', {}, h('div', { class: 'who' }, face(now.by, now.byId), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.by + ' กำลังร้อง'), h('div', { class: 'cut', style: 'font-weight:600' }, now.title))] : [])); if (view === 'queue') list.render(st.queue); $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : []));
+  search.sync(st); tint(bg, now?.vid);
+  const k = (now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; lines(); }); }
+}
+function lines() {
+  $('#ly').classList.toggle('flat', !lc); $('#roll').hidden = !lc; $('#flat').hidden = !!lc; roll.set(lc);
+  $('#flat').replaceChildren(...(ly.status === 'plain' ? ly.lines.map((l) => h('p', {}, l.text)) : [h('p', { style: 'text-align:center;padding-top:80px' }, !st?.now ? 'ยังไม่มีเพลงเล่นอยู่' : ly.status === 'loading' ? 'กำลังหาเนื้อร้อง' : 'เพลงนี้ยังไม่มีเนื้อร้อง')]));
+}
+(function frame() { requestAnimationFrame(frame); if (view === 'ly' && lc && st?.now) roll.draw(tidy(position(), st.playing && live.tick.live) - ly.offset); })();
+let gone; connect({ state(s) { st = s; draw(); }, online(v) { if (v) { clearTimeout(gone); gone = 0; $('#off').hidden = true; } else gone ||= setTimeout(() => { $('#off').hidden = false; }, 1500); } });
+me.joined ? enter() : join();
+</script>
+</body>
+</html>

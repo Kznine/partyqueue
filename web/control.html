@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="th" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>หน้าควบคุม คิวเพลงปาร์ตี้</title>
+<script>try{document.documentElement.dataset.mode=localStorage.getItem('kq-mode')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{}</script>
+<link rel="stylesheet" href="/assets/app.css">
+<style>
+#app{height:100dvh;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:20px;max-width:1700px;margin:auto}
+#app>section{overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:14px}
+#newv{position:fixed;z-index:29;left:50%;bottom:22px;transform:translateX(-50%);width:min(520px,calc(100vw - 28px));display:flex;align-items:center;gap:14px;padding:12px 12px 12px 22px;border-radius:30px;background:var(--ink);color:var(--solid);font-weight:600}#newv p{flex:1}#newv .btn{flex:none;background:var(--grad);color:#fff}
+#warn{position:fixed;z-index:30;left:50%;top:14px;transform:translateX(-50%);width:min(680px,calc(100vw - 28px));display:flex;align-items:center;gap:14px;padding:14px 14px 14px 22px;border-radius:30px;background:var(--grad);color:#fff;font-weight:600}#warn p{flex:1}#warn .btn{flex:none;background:#fff;color:#2A1245}
+h2{font-size:22px}h3{font-size:18px;font-weight:600;margin-top:6px}
+#pic{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:22px;background:var(--row)}
+#keys{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:10px}#keys .btn{min-height:72px;border-radius:36px;padding:0 8px}
+.lab{display:flex;justify-content:space-between;font-size:15px;font-variant-numeric:tabular-nums}
+.bar{display:flex;align-items:center;gap:8px}.bar>*{flex:1}
+#side{padding:0;background:none}
+#tabs{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px;border-radius:32px;background:var(--solid)}
+#tabs button,#nav button{min-height:52px;border-radius:26px;font-weight:600;font-size:16px}#tabs [aria-current=page],#nav [aria-current=page]{background:var(--grad);color:#fff}
+.pane{display:flex;flex-direction:column;gap:14px}.set{display:flex;flex-direction:column;gap:12px}
+.rowx{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 12px;border-radius:20px;background:var(--row)}.rowx>div{flex:1}
+.pick{width:100%;text-align:start;padding:10px 16px;border-radius:18px;background:var(--row)}.pick[aria-pressed=true]{outline:2.5px solid var(--l1);outline-offset:-2.5px}
+#nav{display:none}ol.how{list-style:decimal;padding-left:22px;font-size:16px}ol.how li{margin:5px 0}a{color:inherit}
+.pinx{font-size:34px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+#taps{max-height:290px;overflow-y:auto;padding:3px}#taps .pick{flex:none}#taps .on{background:var(--grad);color:#fff}
+.rail{margin:0;padding:0;scroll-padding:0}
+@media(max-width:1100px){#newv{bottom:calc(98px + env(safe-area-inset-bottom))}#app{display:block;height:auto;max-width:640px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(110px + env(safe-area-inset-bottom))}#app>section{overflow:visible;display:none}#app[data-v=play] #play,#app[data-v=q] #q,#app:is([data-v=find],[data-v=ly],[data-v=set]) #side{display:flex}#tabs{display:none}
+#nav{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px;border-radius:34px;background:var(--solid);max-width:612px;margin:auto}#nav button{font-size:14px;min-height:56px;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}}
+</style>
+</head>
+<body>
+<div id="app" data-v="play" hidden>
+<div id="newv" hidden><p></p><button class="btn">อัปเดตเลย</button></div>
+<div id="warn" role="alert" hidden><p></p><button class="btn">เปิดจอทีวี</button></div>
+<section id="play" class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2>คุมเพลง</h2><span id="mode"></span></div>
+<img id="pic" alt="" hidden>
+<div><div id="by" class="who"></div><p id="title" class="d two" style="font-size:24px"></p><p id="chan" class="sub"></p></div>
+<div><input type="range" id="seek" min="0" max="100" step="1" aria-label="ตำแหน่งเพลง"><div class="lab"><span id="p0"></span><span id="p1"></span></div></div>
+<div id="keys"></div>
+<div><div class="lab"><label for="vol">เสียงเพลง</label><span id="volv"></span></div><input type="range" id="vol" min="0" max="100"></div>
+<div id="sws"></div>
+<div id="alts" class="bar" hidden></div>
+</section>
+<section id="q" class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><h2 id="qn"></h2><button class="btn sm" id="clear">ล้างคิว</button></div><div id="locks"></div><ol class="queue"></ol><div id="up"></div><p id="none" class="note sub">คิวว่าง</p><div id="auto" class="set" style="margin-top:8px"></div></section>
+<section id="side"><div id="tabs"></div>
+<div class="panel pane" id="v-find"></div>
+<div class="panel pane" id="v-ly" hidden><h2>เนื้อร้อง</h2><p id="lys" class="sub"></p><div class="bar" id="offs"></div><div id="tap" hidden><h3>จับจังหวะให้ตรง</h3><p class="sub" style="margin:2px 0 8px">ฟังเพลง แล้วแตะท่อนนี้ตอนที่นักร้องเริ่มร้อง โปรแกรมจะจำไว้ใช้กับคลิปนี้ทุกครั้ง</p><div id="taps" class="set"></div></div><h3>เลือกเนื้อชุดอื่น</h3><form class="bar" id="lyf"><input type="text" id="lyq" aria-label="ค้นเนื้อร้อง" placeholder="ชื่อเพลง ศิลปิน"><button class="btn" style="flex:none">ค้นเนื้อร้อง</button></form><div id="picks" class="set"></div><h3><label for="own">วางเนื้อเอง</label></h3><textarea id="own" placeholder="วางเนื้อร้องธรรมดา หรือแบบมีเวลา [00:12.50]"></textarea><button class="btn go" id="saveown">ใช้เนื้อนี้</button></div>
+<div class="panel pane" id="v-set" hidden><h2>ให้แขกเข้าได้จากทุกที่</h2><div id="pub" class="set"></div><h2>ข้อความขึ้นจอ</h2><form class="bar" id="sayf"><input type="text" id="saytext" maxlength="120" aria-label="ข้อความขึ้นจอทีวี" placeholder="เช่น อาหารมาแล้ว"><button class="btn go" style="flex:none">ส่งขึ้นจอ</button></form><h2>คนในงาน</h2><div id="guests" class="set"></div><h2>YouTube</h2><div id="yt" class="set"></div><h2>คลังเพลงของงาน</h2><div id="lib" class="set"></div><h2>ส่งเพลงจาก YouTube ของคุณ</h2><div id="mark" class="set"></div><h2>อัปเดตโปรแกรม</h2><div id="upd" class="set"></div><h2>การเข้าใช้</h2><div id="acc" class="set"></div></div>
+</section>
+<nav id="nav" aria-label="เมนูหลัก"></nav>
+</div>
+<script type="module">
+import { $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, upRow, loadLyrics, hostOnly, face, sw, ctl, cover, toast } from '/assets/app.js';
+const bg = backdrop(), mode = ownMode(); await hostOnly('หน้าควบคุม'); $('#app').hidden = false; $('#mode').append(mode);
+let st = null, ly = {}, lyKey = '', seeking = false, voling = 0;
+const V = [['play', 'คุม', 'knob'], ['q', 'คิว', 'queue'], ['find', 'เพิ่มเพลง', 'plus'], ['ly', 'เนื้อร้อง', 'mic'], ['set', 'ตั้งค่า', 'gear']], nb = {}, tb = {};
+for (const [k, t, i] of V) { $('#nav').append(nb[k] = h('button', { onclick: () => go(k) }, icon(i, 22), t)); if (k !== 'play' && k !== 'q') $('#tabs').append(tb[k] = h('button', { onclick: () => go(k) }, t)); }
+function go(k) { $('#app').dataset.v = k; for (const n in nb) nb[n].setAttribute('aria-current', n === k ? 'page' : 'false'); if (tb[k]) for (const n in tb) { tb[n].setAttribute('aria-current', n === k ? 'page' : 'false'); $('#v-' + n).hidden = n !== k; } if (k === 'set') settings(); if (k === 'find' && search.idle()) search.home(); scrollTo(0, 0); }
+const search = searchView($('#v-find'), { host: true, flyTo: () => innerWidth > 1100 ? $('#qn') : nb.q });
+
+const playB = h('button', { class: 'btn go', onclick: () => act(ctl('play', { on: !st.playing })) });
+$('#keys').append(h('button', { class: 'btn', 'aria-label': 'เริ่มเพลงใหม่', onclick: () => act(ctl('restart')) }, icon('back')), playB, h('button', { class: 'btn', 'aria-label': 'เพลงต่อไป', onclick: () => act(ctl('next')) }, icon('next')));
+const sws = [sw('เสียงนักร้อง', () => st.vocalOn, (v) => ctl('vocal', { on: v })), sw('เนื้อร้องบนทีวี', () => st.lyricsOn, (v) => ctl('lyrics', { on: v })), sw('แสงตามเพลง', () => st.lightOn, (v) => ctl('light', { on: v })), sw('ทีวีโหมดมืด', () => st.mode === 'dark', (v) => ctl('mode', { text: v ? 'dark' : 'light' }))];
+sws.forEach((s) => { s.style.width = '100%'; }); $('#sws').append(...sws);
+const locks = [sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v }))]; locks.forEach((s) => { s.style.width = '100%'; }); $('#locks').append(...locks);
+const list = queueList($('.queue'), { canMove: () => true, scroller: () => innerWidth > 1100 ? $('#q') : document.scrollingElement, move: (key, before) => api('/api/move', { key, before }), extra: (s) => [h('button', { class: 'ic', 'aria-label': 'เล่นเลย ' + s.title, onclick: () => act(ctl('now', { key: s.key })) }, icon('play', 20)), h('button', { class: 'ic', 'aria-label': 'เอาออก ' + s.title, onclick: () => act(api('/api/remove', { key: s.key })) }, icon('x', 20))] });
+let sure = 0; $('#clear').onclick = (e) => { if (Date.now() - sure < 3000) { sure = 0; e.target.textContent = 'ล้างคิว'; act(ctl('clear')); } else { sure = Date.now(); e.target.textContent = 'กดอีกครั้งเพื่อล้าง'; setTimeout(() => { e.target.textContent = 'ล้างคิว'; }, 3000); } };
+const fill = (e) => e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min || 1) * 100 + '%'), seek = $('#seek'), vol = $('#vol');
+seek.oninput = () => { seeking = true; fill(seek); $('#p0').textContent = clock(seek.value); }; seek.onchange = () => { act(ctl('seek', { value: +seek.value })).finally(() => setTimeout(() => { seeking = false; }, 300)); };
+let vt; vol.oninput = () => { voling = Date.now(); fill(vol); $('#volv').textContent = vol.value; clearTimeout(vt); vt = setTimeout(() => act(ctl('volume', { value: +vol.value })), 90); };
+setInterval(() => { if (!st?.now || seeking) return; const p = position(); seek.value = p; fill(seek); $('#p0').textContent = clock(p); if (!$('#v-ly').hidden && ly.status === 'ok') { let c = null; for (const b of $('#taps').children) { if (b.t + ly.offset <= p + .3) c = b; } if (c !== tapOn) { tapOn?.classList.remove('on'); tapOn = c; if (c) { c.classList.add('on'); const x = $('#taps'); if (!x.matches(':hover')) x.scrollTo({ top: c.offsetTop - x.offsetTop - 110, behavior: 'smooth' }); } } } }, 250);
+
+// เสียงออกจากจอทีวีเท่านั้น ถ้าจอทีวีเงียบไปต้องบอกให้รู้
+const here = ['localhost', '127.0.0.1'].includes(location.hostname); let quiet = performance.now(), lastTV = '';
+$('#warn button').hidden = !here; $('#warn button').onclick = async () => { try { await api('/api/open', { page: 'tv' }); return; } catch {} if (!window.open('/tv', 'kq-tv', 'popup,width=1280,height=760')) toast('เบราว์เซอร์กันหน้าต่างใหม่ไว้ ให้เปิด localhost:8080/tv เอง', 6000); };
+setInterval(() => {
+  if (!st) return; if (live.tick.live && live.tick.key === st.now?.key && performance.now() - live.at < 6000 || !st.now || st.tv !== lastTV) quiet = performance.now(); lastTV = st.tv;
+  const bad = st.now && (!st.tv || performance.now() - quiet > 9000); $('#warn').hidden = !bad;
+  if (bad) $('#warn p').textContent = !st.tv ? 'เพลงยังไม่เล่น เพราะจอทีวียังไม่ได้เริ่ม เปิดจอทีวีแล้วกด "เริ่มปาร์ตี้"' : 'จอทีวีไม่ตอบ อาจถูกปิดหรือถูกซ่อนอยู่ เปิดแล้วกด "เริ่มปาร์ตี้" อีกครั้ง';
+}, 700);
+// อัปเดตกดปุ่มเดียว
+$('#newv button').onclick = async (e) => { const b = e.target; b.disabled = true; b.textContent = 'กำลังดาวน์โหลด'; try { await put('update'); b.textContent = 'กำลังเปิดใหม่'; } catch (x) { toast(x.message, 7000); b.disabled = false; b.textContent = 'ลองอีกครั้ง'; } };
+const pubSw = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st.public, (v) => put('public', { on: v })); pubSw.style.width = '100%';
+let pk = '';
+function pub() {
+  pubSw.draw(); const k = st.pub + st.url + st.public; if (k === pk) return; pk = k;
+  $('#pub').replaceChildren(pubSw, h('p', { class: 'sub' }, !st.public ? 'ปิดอยู่ แขกต้องต่อ Wi-Fi เดียวกับเครื่องหลัก เปิดแล้วจะได้ลิงก์ชั่วคราวผ่าน Cloudflare ใครมีลิงก์ก็เข้าห้องได้' : { on: 'พร้อมแล้ว ใครมีลิงก์นี้ก็เข้าห้องได้ ลิงก์เปลี่ยนใหม่ทุกครั้งที่เปิดโปรแกรม', starting: 'กำลังเปิดลิงก์ ครั้งแรกอาจใช้เวลาหลายนาทีเพราะต้องดาวน์โหลดตัวช่วยก่อน', error: 'ยังเปิดลิงก์ไม่ได้ กำลังลองใหม่ให้ ระหว่างนี้ใช้ Wi-Fi เดียวกันได้' }[st.pub] || ''),
+    ...(st.pub === 'on' ? [h('b', { style: 'overflow-wrap:anywhere;user-select:all' }, st.url), h('button', { class: 'btn', style: 'align-self:flex-start', onclick: async () => { try { if (navigator.share && innerWidth < 1100) await navigator.share({ title: 'คิวเพลงปาร์ตี้', url: st.url }); else { await navigator.clipboard.writeText(st.url); toast('คัดลอกลิงก์แล้ว ส่งให้เพื่อนได้เลย'); } } catch (e) { if (e.name !== 'AbortError') toast('คัดลอกไม่ได้ กดค้างที่ลิงก์แทน'); } } }, 'ส่งลิงก์ให้เพื่อน')] : []));
+}
+let pv = '', tapOn = null;
+function draw() {
+  pub(); $('#newv').hidden = !st.newVer; $('#newv p').textContent = `มีรุ่นใหม่ ${st.newVer}`;
+  const n = st.now; $('#pic').hidden = !n; if (n && pv !== n.vid) { pv = n.vid; $('#pic').src = cover(n.vid); }
+  $('#by').replaceChildren(...(n ? [face(n.by, n.byId), n.byId === 'auto' ? 'เล่นอัตโนมัติ: ' + n.why : n.by + ' เพิ่ม'] : [])); $('#title').textContent = n?.title || 'ยังไม่มีเพลงเล่นอยู่'; $('#chan').textContent = n?.channel || (st.tv ? '' : 'เปิดจอทีวีแล้วกดเริ่มปาร์ตี้ก่อน'); seek.disabled = !n; seek.max = n?.dur || 1; $('#p1').textContent = n?.dur ? clock(n.dur) : '';
+  playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 26), st.playing ? 'หยุด' : 'เล่น'); [...sws, ...locks].forEach((s) => s.draw());
+  if (Date.now() - voling > 1200) { vol.value = st.volume; fill(vol); $('#volv').textContent = st.volume; }
+  $('#alts').hidden = st.vocalOn || st.alts.length < 2; $('#alts').replaceChildren(h('button', { class: 'btn sm', onclick: () => act(ctl('vocalnext')) }, `ลองคลิปคาราโอเกะอื่น (${st.alt + 1}/${st.alts.length})`));
+  $('#qn').textContent = 'คิว ' + st.queue.length + ' เพลง'; $('#none').hidden = st.queue.length > 0 || !!st.up; auto(); list.render(st.queue); search.sync(st); tint(bg, n?.vid);
+  const k = (n?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k === lyKey) { ly = l; lyrics(); } }); }
+}
+// เล่นต่อเมื่อคิวหมด
+const autoSw = sw('เล่นต่อเองเมื่อคิวหมด', () => !st.autoOff, (v) => ctl('auto', { on: v })); autoSw.style.width = '100%';
+const BY = [['mix', 'ผสม'], ['artist', 'ศิลปินเดียวกัน'], ['mood', 'แนวเดียวกัน'], ['library', 'คลังของงาน']], MO = [['', 'ตามเพลงล่าสุด'], ['fun', 'สนุก เต้นได้'], ['sad', 'ช้าซึ้ง อกหัก'], ['luk', 'ลูกทุ่ง หมอลำ'], ['all', 'ร้องด้วยกัน'], ['kara', 'คาราโอเกะ'], ['inter', 'สากล']];
+let ak = '', uk = '';
+function auto() {
+  autoSw.draw(); const k = [st.autoOff, st.autoBy, st.autoMood, !st.now].join(), up = st.queue.length ? null : st.up, u = up?.key || '';
+  if (u !== uk) { uk = u; const b = h('button', { class: 'btn sm', style: 'flex:none', onclick: async () => { b.disabled = true; await act(ctl('autoSkip')); b.disabled = false; } }, 'เปลี่ยน'); $('#up').replaceChildren(...(up ? [upRow(up, b)] : [])); }
+  if (k === ak) return; ak = k; const opt = (on, t, f) => h('button', { class: 'btn sm' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => act(f()) }, t);
+  $('#auto').replaceChildren(autoSw, ...(st.autoOff ? [] : [h('div', { class: 'seg' }, BY.map(([i, t]) => opt(st.autoBy === i, t, () => ctl('autoBy', { text: i })))),
+    st.autoBy === 'mood' && h('div', { class: 'seg' }, MO.map(([i, t]) => opt(st.autoMood === i, t, () => ctl('autoBy', { text: 'mood', key: i })))),
+    !st.now && h('button', { class: 'btn go', onclick: () => act(ctl('autoStart')) }, icon('play', 20), 'เริ่มเล่นอัตโนมัติเลย')].filter(Boolean)));
+}
+function lyrics() {
+  $('#lys').textContent = !st.now ? 'ยังไม่มีเพลงเล่นอยู่' : { ok: `วิ่งตามเพลง: ${ly.name ? ly.name + ' ' + ly.artist : 'เนื้อที่วางเอง'}` + (ly.loose && !ly.offset ? ' (คลิปยาวไม่เท่าเพลงในอัลบั้ม จังหวะอาจเลื่อน ใช้ปุ่มจับจังหวะด้านล่างได้)' : ''), plain: 'มีเนื้อร้อง แต่ไม่มีเวลากำกับ จึงเลื่อนโดยประมาณ', loading: 'กำลังหาเนื้อร้อง', none: 'ยังไม่พบเนื้อร้องที่ตรงกัน เลือกหรือวางเองได้' }[ly.status];
+  const o = ly.offset || 0, mv = (d) => act(ctl('offset', { value: Math.round((o + d) * 10) / 10 }));
+  $('#offs').hidden = ly.status !== 'ok'; $('#offs').replaceChildren(h('button', { class: 'btn', onclick: () => mv(-.5) }, 'เร็วขึ้น'), h('button', { class: 'btn', onclick: () => mv(-o), 'aria-label': 'ตั้งกลับเป็นศูนย์' }, (o > 0 ? '+' : '') + o.toFixed(1) + ' วิ'), h('button', { class: 'btn', onclick: () => mv(.5) }, 'ช้าลง'));
+  $('#tap').hidden = ly.status !== 'ok';
+  $('#taps').replaceChildren(...(ly.status === 'ok' ? ly.lines.filter((l) => l.text).map((l) => { const b = h('button', { class: 'pick', onclick: () => { const at = position(); act(ctl('offset', { value: Math.round((at - l.t) * 10) / 10 }).then(() => toast('จับจังหวะแล้ว'))); } }, l.text); b.t = l.t; return b; }) : []));
+  $('#picks').replaceChildren(...(ly.others || []).map((f) => h('button', { class: 'pick', 'aria-pressed': String(f.id === ly.pick), onclick: () => act(api('/api/lyrics/set', { pick: f.id })) }, h('b', { class: 'cut', style: 'display:block' }, f.name), h('span', { class: 'sub' }, [f.artist, clock(f.dur), f.synced ? 'วิ่งตามเพลงได้' : 'ไม่มีเวลากำกับ'].join(', ')))));
+}
+$('#lyf').onsubmit = (e) => { e.preventDefault(); if ($('#lyq').value.trim()) act(api('/api/lyrics/set', { search: $('#lyq').value })); };
+$('#saveown').onclick = () => { if ($('#own').value.trim()) act(api('/api/lyrics/set', { text: $('#own').value }).then(() => toast('ใช้เนื้อนี้แล้ว'))); };
+$('#sayf').onsubmit = (e) => { e.preventDefault(); act(ctl('say', { text: $('#saytext').value }).then(() => { $('#saytext').value = ''; toast('ส่งขึ้นจอแล้ว'); })); };
+
+const put = (d, x) => api('/api/settings/set', { do: d, ...x });
+async function update(file) {
+  if (!file) return; const b = $('#updb'); b.disabled = true; b.textContent = 'กำลังอัปเดต';
+  try { const r = await fetch('/api/update', { method: 'POST', headers: { 'X-Party-Update': '1' }, body: file }), j = await r.json(); if (!r.ok) throw new Error(j.error); b.textContent = `กำลังเปิดรุ่น ${j.version}`; toast('อัปเดตแล้ว กำลังเปิดใหม่'); }
+  catch (e) { toast(e.message || 'อัปเดตไม่สำเร็จ', 7000); settings(); }
+}
+async function settings() {
+  let s; try { s = await api('/api/settings'); } catch (e) { toast(e.message); return; }
+  const field = (id, label, ph, btn, fn, type = 'text') => { const i = h('input', { id, type, placeholder: ph, autocomplete: 'off', spellcheck: 'false' }), b = h('button', { class: 'btn go', style: 'flex:none' }, btn); return h('form', { class: 'set', onsubmit: async (e) => { e.preventDefault(); if (!i.value.trim()) return; b.disabled = true; try { await fn(i.value); } catch (x) { toast(x.message, 6000); } b.disabled = false; settings(); } }, h('label', { for: id }, label), h('div', { class: 'bar' }, i, b)); };
+  $('#guests').replaceChildren(...(s.guests.length ? s.guests.map((g) => h('div', { class: 'rowx' }, face(g.name, g.id, 34), h('div', {}, h('b', {}, g.name), h('div', { class: 'sub' }, `เพิ่มไป ${g.added} เพลง`)), h('button', { class: 'btn sm', onclick: () => act(put('block', { id: g.id, on: !g.blocked }).then(settings)) }, g.blocked ? 'ให้สิทธิ์คืน' : 'ปิดสิทธิ์'))) : [h('p', { class: 'sub' }, 'ยังไม่มีใครเข้าห้อง')]));
+  $('#yt').replaceChildren(...(s.hasKey ? [h('p', {}, `วันนี้ค้น YouTube ไปแล้ว ${s.used} จาก ${s.limit} ครั้ง คำที่เคยค้นจะไม่นับซ้ำ`), h('button', { class: 'btn sm', onclick: () => act(put('key', { value: '' }).then(settings)) }, 'เอา API key ออก')] : [h('p', {}, 'ใส่ API key ครั้งเดียว เพื่อเปิดการค้นหาและแนะนำเพลง'),
+    h('ol', { class: 'how' }, h('li', {}, 'เปิด ', h('a', { href: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com', target: '_blank', rel: 'noopener' }, 'YouTube Data API v3'), ' ด้วยบัญชี Google ของคุณ สร้างโปรเจกต์ แล้วกด Enable'), h('li', {}, 'ไปที่ ', h('a', { href: 'https://console.cloud.google.com/apis/credentials', target: '_blank', rel: 'noopener' }, 'Credentials'), ' กด Create credentials แล้วเลือก API key'), h('li', {}, 'คัดลอกคีย์มาวางที่นี่ คีย์เก็บในเครื่องหลักเท่านั้น แขกมองไม่เห็น')), field('key', 'YouTube API key', 'AIza...', 'บันทึก', (v) => put('key', { value: v }).then(() => toast('เปิดการค้นหาแล้ว')), 'password')]));
+  $('#lib').replaceChildren(h('p', { class: 'sub' }, 'ดึงเพลงทั้งช่องหรือเพลย์ลิสต์มาเก็บไว้ ค้นเจอทันทีที่พิมพ์และไม่เสียโควตาค้นหา'), field('lib1', 'ลิงก์เพลย์ลิสต์ หรือ @ชื่อช่อง', 'https://youtube.com/playlist?list=...', 'ดึงเพลง', (v) => put('library', { value: v }).then((r) => toast(`ได้มา ${r.count} เพลง`))), ...s.library.map((l) => h('div', { class: 'rowx' }, h('div', {}, h('b', {}, l.title), h('div', { class: 'sub' }, l.count + ' เพลง')), h('button', { class: 'btn sm', onclick: () => act(put('libraryQueue', { value: l.id }).then((r) => toast(`ใส่คิวแล้ว ${r.count} เพลง`))) }, 'ใส่คิวทั้งหมด'), h('button', { class: 'btn sm', onclick: () => act(put('libraryRemove', { value: l.id }).then(settings)) }, 'เอาออก'))));
+  const mark = h('a', { class: 'btn go', style: 'text-decoration:none;cursor:grab;align-self:flex-start', href: `javascript:(()=>{const u=new URL(location.href),v=u.searchParams.get('v')||(u.pathname.match(/^\\/(?:shorts|live)\\/([\\w-]{11})/)||[])[1]||'';window.open('http://localhost:${s.port}/send?v='+encodeURIComponent(v),'kq-send','popup,width=460,height=420')})()`, onclick: (e) => { e.preventDefault(); toast('ลากปุ่มนี้ไปวางบนแถบบุ๊กมาร์ก แล้วไปกดบนหน้าคลิป YouTube', 6000); } }, icon('plus', 20), 'ส่งเข้าคิว');
+  $('#mark').replaceChildren(...(s.local ? [h('p', {}, 'ลากปุ่มนี้ไปวางบนแถบบุ๊กมาร์กของ Chrome ครั้งเดียว (กด Ctrl+Shift+B ถ้าไม่เห็นแถบ) จากนั้นเปิดคลิปไหนใน YouTube ก็กดส่งเข้าคิวได้เลย'), mark] : [h('p', { class: 'sub' }, 'ติดตั้งปุ่มนี้ได้จากหน้าควบคุมบนเครื่องหลัก')]));
+  const f = h('input', { type: 'file', accept: '.zip', id: 'zip', hidden: true, onchange: () => update(f.files[0]) });
+  const au = sw('อัปเดตเองตอนเปิดโปรแกรม', () => s.autoUpdate, async (v) => { await put('autoUpdate', { on: v }); s.autoUpdate = v; au.draw(); }); au.draw(); au.style.width = '100%';
+  const ck = h('button', { class: 'btn', style: 'align-self:flex-start', onclick: async () => { ck.disabled = true; try { const r = await put('checkUpdate'); toast(r.version ? 'มีรุ่นใหม่ ' + r.version : 'ใช้รุ่นล่าสุดอยู่แล้ว'); } catch (e) { toast(e.message); } ck.disabled = false; } }, 'ตรวจหารุ่นใหม่');
+  $('#upd').replaceChildren(h('p', {}, 'ตอนนี้ใช้รุ่น ' + s.ver), au, ck, ...(s.local ? [f, h('button', { class: 'btn sm', style: 'align-self:flex-start', id: 'updb', onclick: () => f.click() }, 'อัปเดตจากไฟล์')] : []));
+  const url = st.url, ip = h('select', { id: 'ip', onchange: (e) => act(put('ip', { value: e.target.value }).then(settings)) }, s.ips.map((x) => h('option', { value: x, selected: x === s.ip }, x)));
+  $('#acc').replaceChildren(h('p', {}, 'เปิดหน้าควบคุมบนมือถือของคุณที่ ', h('b', {}, url + '/control'), ' แล้วใส่รหัส'), h('p', { class: 'pinx d' }, s.pin), field('pin2', 'ตั้งรหัสใหม่', 'ตัวเลข 6 ถึง 12 หลัก', 'เปลี่ยน', (v) => put('pin', { value: v }).then(() => toast('เปลี่ยนรหัสแล้ว'))), ...(s.ips.length > 1 && st.pub !== 'on' ? [h('label', { for: 'ip' }, 'ถ้าแขกสแกนแล้วเปิดไม่ได้ ลองเลือกที่อยู่อื่น'), ip] : []));
+}
+connect({ state(s) { st = s; draw(); }, toast({ text }) { toast(text); } }); go('find'); if (innerWidth <= 1100) go('play');
+</script>
+</body>
+</html>

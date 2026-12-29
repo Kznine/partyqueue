@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="th" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ส่งเข้าคิว</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<div class="gate" id="box"><h1 id="t" style="font-size:26px">กำลังส่งเข้าคิว</h1><p id="d"></p><div id="b" style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"></div></div>
+<script type="module">
+import { $, h, api, backdrop, ownMode, hostOnly } from '/assets/app.js';
+backdrop(); ownMode(); const v = new URLSearchParams(location.search).get('v') || ''; await hostOnly('ส่งเข้าคิว');
+const say = (t, d = '', ...b) => { $('#t').textContent = t; $('#d').textContent = d; $('#b').replaceChildren(...b); };
+const close = (ms) => setTimeout(() => window.close(), ms), btn = (t, f, go) => h('button', { class: 'btn' + (go ? ' go' : ''), onclick: f }, t);
+async function add(next) { try { await api('/api/add', { vid: v, next }); say('เข้าคิวแล้ว', next ? 'จะเล่นเป็นเพลงถัดไป' : 'ต่อท้ายคิว'); close(1300); } catch (e) { say('ยังไม่ได้เพิ่ม', e.message, btn('ปิด', () => window.close())); } }
+if (!/^[\w-]{11}$/.test(v)) say('หน้านี้ไม่ใช่คลิป YouTube', 'เปิดหน้าคลิปที่อยากเล่น แล้วกดปุ่มอีกครั้ง', btn('ปิด', () => window.close()));
+else say('ส่งเพลงนี้เข้าคิว', '', btn('ต่อท้ายคิว', () => add(false), true), btn('เล่นเป็นเพลงถัดไป', () => add(true)));
+</script>
+</body>
+</html>
