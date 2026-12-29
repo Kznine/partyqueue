@@ -21,8 +21,9 @@
 ## สร้างและทดสอบ
     GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o PartyQueue.exe .
     go vet ./... && go test ./...
-tests/ คือชุดทดสอบเบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ต้องแก้ให้ตรงเครื่อง
-t5.py ต้องมีไฟล์ /tmp/eid ที่มีรหัสส่วนขยาย eienkfalepagnhogjdgobeaghchmagdf
+ชุดทดสอบรันเองบน GitHub Actions (.github/workflows/test.yml) เมื่อส่งขึ้นแบรนช์ claude/** ดูผลที่แท็บ Actions
+- t.py ถึง t6.py: เบราว์เซอร์ (Playwright + YouTube จำลอง) เส้นทางในไฟล์อ้าง /home/claude/test และ /home/claude/app ถ้ารันเองให้ทำ symlink แบบใน test.yml
+- win.py: เครื่อง Windows จริงของ GitHub ไล่อัปเดตจากรุ่น 1.5 หลายรุ่นติดกัน แถบข้างจากโฟลเดอร์ชื่อไทย และดาวน์โหลด cloudflared ของจริง
 
 ## ข้อจำกัดที่ยึดไว้ (เงื่อนไข YouTube API)
 ไม่แยกหรือแก้เสียง ไม่ดาวน์โหลด ไม่วางอะไรทับตัวเล่น ไม่ซ่อนตัวเล่น
@@ -30,6 +31,6 @@ t5.py ต้องมีไฟล์ /tmp/eid ที่มีรหัสส่�
 ## ค้างอยู่
 1. ยังไม่ได้ลองบนเครื่องจริง: แถบข้างใน Chrome ของผู้ใช้, ลิงก์ Cloudflare จริง, อัปเดตในตัวบน Windows, ไฟตามจังหวะผ่าน AME2
 2. ทาง B ที่ยังไม่ได้ทำ: ล็อกอิน YouTube เพื่อดึงเพลย์ลิสต์ส่วนตัวและเซฟเพลงของงานกลับ ต้องถามผู้ใช้ก่อน
-3. ยังไม่มี Release v1.5: เซสชันของ Claude ส่งแท็กไม่ได้ (403) ผู้ใช้ต้องกด Publish release เองที่
-   https://github.com/Kznine/partyqueue/releases/new?tag=v1.5&target=main แล้ว workflow จะสร้างและแนบ PartyQueue.zip ให้
-4. ออกรุ่นใหม่: แก้เลขรุ่นใน update.go ส่งขึ้น main แล้วให้ผู้ใช้กดเผยแพร่แบบเดียวกันด้วยแท็ก vX.Y
+3. ออกรุ่นใหม่: แก้เลขรุ่นใน update.go ส่งขึ้น main แล้วให้ผู้ใช้กด Publish release เองที่
+   https://github.com/Kznine/partyqueue/releases/new?tag=vX.Y&target=main (เซสชันของ Claude ส่งแท็กไม่ได้)
+   workflow จะสร้างและแนบ PartyQueue.zip ให้ เลขแท็กต้องตรงกับ update.go ไม่งั้น workflow หยุด

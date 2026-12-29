@@ -29,7 +29,7 @@ try:
         up=ST()['up']['vid'];tv.evaluate('__p.t=199.7');tv.wait_for_timeout(4200);ok('จบแล้วเล่นต่อเอง',tv.evaluate('__p.v')==up and tv.evaluate('__p.t')>0)
         seen=['demoSong002',up]
         for k in range(8):
-            C('next');ct.wait_for_timeout(420);seen.append(ST()['now']['vid'])
+            C('next');ct.wait_for_timeout(420);[ct.wait_for_timeout(100) for _ in range(40) if not ST()['now']];seen.append(ST()['now']['vid'])
         print(seen);ok('ไม่ซ้ำเพลงเดิม',len(set(seen[:9]))==9);tv.wait_for_timeout(2600)
         for k in range(8): C('next');ct.wait_for_timeout(300)
         s=ST();print('ทันที',bool(s['now']),bool(s['up']));t0=time.time()
