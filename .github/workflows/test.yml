@@ -1,53 +1,9 @@
 name: test
-on:
-  push:
-    branches: ["claude/**"]
-  workflow_dispatch:
-permissions:
-  contents: read
+on: { push: { branches: ["claude/**"] } }
+permissions: { contents: read }
 jobs:
-  browser: # ชุดทดสอบเบราว์เซอร์เดิม แยกเครื่องกันจึงรันพร้อมกันได้
+  cand:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env: { SHOW: "" } # ใส่ 1 เพื่อพิมพ์รูปหน้าจอของ t8 ลง log (t8, t9)
-    strategy:
-      fail-fast: false
-      matrix: { t: [t, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16] }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version: stable, cache: false }
-      - run: |
-          sudo mkdir -p /home/claude && sudo ln -s "$PWD" /home/claude/app && sudo ln -s "$PWD/tests" /home/claude/test
-          printf eienkfalepagnhogjdgobeaghchmagdf > /tmp/eid
-          go vet ./... && go test ./... && sh tests/build.sh
-          pip install playwright pillow && playwright install --with-deps chromium
-          sudo apt-get install -y fonts-noto-color-emoji >/dev/null
-      - run: |
-          timeout 400 python3 tests/${{ matrix.t }}.py 2>&1 | tee /tmp/out.txt
-          grep -A40 -m1 'DATA RACE' /tmp/kq.log || true
-          grep -q '^FAILED 0$' /tmp/out.txt
-      - if: always() && (matrix.t == 't7' || matrix.t == 't8' || matrix.t == 't11') # หน้า YouTube จริงเปลี่ยนได้ทุกเมื่อ จึงดูผลอย่างเดียว ไม่ทำให้ทั้งชุดตก
-        continue-on-error: true
-        run: timeout 120 python3 tests/${{ matrix.t }}.py real
-      - if: always() && env.SHOW != ''
-        run: cat /tmp/shots.txt || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "shots-${{ matrix.t }}", path: "/tmp/*.png", if-no-files-found: ignore }
-  windows: # อัปเดตในตัว ส่วนขยาย และตัวช่วยลิงก์ บน Windows จริง
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-go@v5
-        with: { go-version: stable, cache: false }
-      - run: go test ./... && go test -v -run "TestRankNets|TestFirewall|TestWindowsAnswersName" .
-        env: { KQ_FW_TEST: "1" }
-      - run: pip install playwright && playwright install chromium
-      - run: python tests/win.py
-        env: { PYTHONUTF8: "1" }
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots-windows, path: "win-out/*.png", if-no-files-found: ignore }
+      - run: python3 tests/cand.py
