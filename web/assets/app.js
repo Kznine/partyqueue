@@ -312,7 +312,8 @@ export function searchView(root, { host, flyTo, keep }) {
     d.animate(k, { duration: 760 }).onfinish = () => { d.remove(); t.animate([{ transform: 'none' }, { transform: 'translateY(-8px) scale(1.1)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); };
   }
   const shot = (s, ...x) => h('div', { class: 'shot' }, pic(s), s.dur ? h('span', {}, clock(s.dur)) : null, ...x);
-  const hit = (s) => h('li', { class: 'hit' }, pic(s), h('div', { class: 'm' }, h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, [s.channel, s.dur ? clock(s.dur) : ''].filter(Boolean).join(', '))), keep && h('button', { class: 'ic', 'aria-label': 'ใส่หมวดหรือเพลย์ลิสต์ ' + s.title, title: 'ใส่หมวดหรือเพลย์ลิสต์', onclick: () => keep(s) }, icon('stack', 20)), add(s));
+  const stow = (s) => keep && h('button', { class: 'ic', 'aria-label': 'ใส่หมวดหรือเพลย์ลิสต์ ' + s.title, title: 'ใส่หมวดหรือเพลย์ลิสต์', onclick: () => keep(s) }, icon('stack', 20));
+  const hit = (s) => h('li', { class: 'hit' }, pic(s), h('div', { class: 'm' }, h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, [s.channel, s.dur ? clock(s.dur) : ''].filter(Boolean).join(', '))), stow(s), add(s));
   const show = (...x) => { out.replaceChildren(...x.flat().filter(Boolean)); };
   const note = (t, ...x) => h('div', { class: 'note' }, h('p', {}, t), ...x);
 
@@ -335,7 +336,7 @@ export function searchView(root, { host, flyTo, keep }) {
     const n = (k) => cur.songs.filter((s) => !s.head && kind[k](s)).length, bar = h('div', { class: 'chips' }), end = h('div', { class: 'end' }), eye = h('i', { 'aria-hidden': 'true' }), ul = h('ul', { class: 'cards' }); let at = 0, busy = false, stuck = false;
     const chips = () => bar.replaceChildren(...[cur.name && h('button', { class: 'btn sm go', onclick: () => { last = null; drawHome(); }, 'aria-label': 'ปิด ' + cur.name }, cur.name, icon('x', 16)),
       ...[['ทั้งหมด', ''], n('orig') > 0 && n('orig') < n('') && ['ต้นฉบับ', 'orig'], !cur.artist && ['คาราโอเกะ', 'kara'], n('live') > 0 && ['แสดงสด', 'live'], cur.mix.length > 0 && [`คลิปรวมเพลง ${cur.mix.length}`, 'mix']].filter(Boolean).map(([t, v]) => h('button', { class: 'btn sm' + (only === v ? ' on' : ''), 'aria-pressed': String(only === v), onclick: () => { only = v; results(); } }, t))].filter(Boolean));
-    const card = (s, i) => s.head ? h('li', { class: 'mid' }, h('h2', {}, s.head)) : h('li', { class: 'card', style: `animation-delay:${Math.min(i, 8) * 60}ms` }, shot(s), h('div', { class: 'cap' }, h('div', {}, h('b', { class: 'two' }, s.title), h('div', { class: 'sub' }, s.chId ? h('button', { class: 'chan', 'aria-label': 'ดูเพลงทั้งหมดของ ' + s.channel, onclick: () => artist(s) }, s.channel) : s.channel, s.views ? ', ' + views(s.views) : '')), host && add(s, true), add(s)));
+    const card = (s, i) => s.head ? h('li', { class: 'mid' }, h('h2', {}, s.head)) : h('li', { class: 'card', style: `animation-delay:${Math.min(i, 8) * 60}ms` }, shot(s), h('div', { class: 'cap' }, h('div', {}, h('b', { class: 'two' }, s.title), h('div', { class: 'sub' }, s.chId ? h('button', { class: 'chan', 'aria-label': 'ดูเพลงทั้งหมดของ ' + s.channel, onclick: () => artist(s) }, s.channel) : s.channel, s.views ? ', ' + views(s.views) : '')), stow(s), host && add(s, true), add(s)));
     const paging = () => cur.next > 0 && (!only || only === 'orig' || KARA.test(cur.q)); // ตัวกรองคาราโอเกะและแสดงสด ค้นใหม่ตรง ๆ ได้ผลมากกว่าไล่ทีละหน้า
     const btn = (t, f) => h('button', { class: 'btn', onclick: f }, t);
     // เติมทีละ 20 เพลงเมื่อเลื่อนใกล้ถึงท้าย หน้าที่ใช้โควตาจะโหลดเองต่อเมื่อเลื่อนลงมาจริง
