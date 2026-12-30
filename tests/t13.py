@@ -38,7 +38,7 @@ try:
     # แนะนำ: แขกเพิ่มเพลงร็อก แถวสำหรับคุณต้องขึ้นเฉพาะคนนั้น
     g.fill('#find','');g.wait_for_timeout(700);ok('ยังไม่เพิ่มเพลงไม่มีแถวสำหรับคุณ','สำหรับคุณ' not in g.locator('h2').all_inner_texts())
     for q in ['LABANOON','LOSO']: typ(q);g.locator('.hits .hit .btn:text-is("เพิ่ม")').first.click();g.wait_for_timeout(900)
-    g.fill('#find','');g.wait_for_timeout(1200);h2=g.locator('h2').all_inner_texts();w=g.locator('.rail').first.locator('.sub').all_inner_texts();print(h2,w);ok('แถวสำหรับคุณตามศิลปินที่เลือก',h2[0]=='สำหรับคุณ' and any('LABANOON' in x or 'LOSO' in x for x in w));shot(g,'you')
+    g.fill('#find','');g.wait_for_timeout(1200);h2=g.locator('h2').all_inner_texts();w=g.locator('.rail').first.locator('.sub').all_inner_texts();print(h2,w);ok('แถวสำหรับคุณตามศิลปินที่เลือก','สำหรับคุณ' in h2 and any('LABANOON' in x or 'LOSO' in x for x in w));shot(g,'you')
     x=g.evaluate('fetch("/api/home").then(r=>r.json())');q=[s['vid'] for s in [ST()['now'],*ST()['queue']] if s];v=[s['vid'] for s in x['you']+x['picks']];ok('ไม่แนะนำเพลงที่อยู่ในคิวหรือซ้ำกัน',len(set(v))==len(v) and not set(v)&set(q))
     ok('มือถือไม่ล้น',g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
     ok('เจ้าของงานไม่เห็นแถวของแขก',not J('/api/home')['you'] and len(J('/api/home')['picks'])>=4)

@@ -30,7 +30,7 @@ try:
         G=b.new_context(viewport={'width':390,'height':844},locale='th-TH',is_mobile=True,has_touch=True,user_agent=ua);g=G.new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.goto(url);g.wait_for_timeout(1000)
         return g
     def keep(g):
-        g.fill('#name','พี่ต้น');g.click('#join .btn.go');g.wait_for_selector('nav');g.click('nav button:has-text("คิว")');g.wait_for_timeout(300);g.click('#keep');g.wait_for_selector('.save');g.wait_for_function("!document.querySelector('.save').innerText.includes('กำลังหา')",timeout=9000)
+        g.fill('#name','พี่ต้น');g.click('#join .btn.go');g.wait_for_selector('nav');g.click('#meb');g.wait_for_timeout(300);g.click('#keep');g.wait_for_selector('.save');g.wait_for_function("!document.querySelector('.save').innerText.includes('กำลังหา')",timeout=9000)
     off();g=phone(IOS,I+'/');keep(g);t=g.inner_text('.save');ok('หาชื่อเครื่องไม่เจอ ยังบอกวิธีเซฟ','แชร์' in t and 'หน้าจอโฮม' in t and 'เลขให้คอม' in t);shot(g,'iosip')
     on();g=phone(IOS,I+'/');keep(g);ok('เจอชื่อเครื่องแล้วให้เปิดก่อนเซฟ',g.locator('.save a.go').count()==1);shot(g,'iosgo');g.click('.save a.go');g.wait_for_timeout(1800);ok('ไปลิงก์ประจำเครื่อง จำชื่อให้ และบอกวิธี',g.url==H+'/' and g.input_value('#name')=='พี่ต้น' and 'หน้าจอโฮม' in g.inner_text('.save') and 'เลขให้คอม' not in g.inner_text('.save'));shot(g,'ios')
     g.click('.save > .btn');g.click('#join .btn.go');g.wait_for_timeout(1500);ok('ใช้งานจากลิงก์ประจำเครื่องได้',g.is_visible('#app') and g.evaluate('fetch("/api/home").then(r=>r.status)')==200 and g.evaluate('document.documentElement.scrollWidth<=innerWidth'))

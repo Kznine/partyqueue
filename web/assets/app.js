@@ -294,16 +294,16 @@ export function ready() {
   return packs;
 }
 export const cats = (l, open) => h('div', { class: 'moods' }, l.map((c) => h('button', { 'data-cat': c.id, style: `background:linear-gradient(120deg,${c.bg});color:${c.fg}`, onclick: () => open(c) }, h('b', {}, c.name), h('span', {}, c.songs.length + ' เพลง'))));
-export function searchView(root, { host, flyTo, keep }) {
+export function searchView(root, { host, flyTo, keep, added }) {
   const input = h('input', { type: 'search', id: 'find', enterkeyhint: 'search', autocomplete: 'off', placeholder: 'ค้นหาใน YouTube หรือวางลิงก์', 'aria-label': 'ค้นหาใน YouTube หรือวางลิงก์' });
   const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = '', last = null, home = null, watch = null, moved = false;
   document.addEventListener('scroll', () => { moved = true; }, { capture: true, passive: true });
   root.classList.add('search'); root.append(h('div', { class: 'find' }, input, icon('search', 22)), out);
   const btns = new Set();
-  const paint = (b) => { const st = live.st || { queue: [] }, v = b.vid, inq = st.queue.some((q) => q.vid === v), now = st.now?.vid === v; b.disabled = inq || now; b.textContent = now ? 'กำลังเล่น' : inq ? 'อยู่ในคิว' : 'เพิ่ม'; };
+  const paint = (b) => { const st = live.st || { queue: [] }, v = b.vid, inq = st.queue.some((q) => q.vid === v), now = st.now?.vid === v; b.disabled = inq || now; b.dataset.s = now ? 'now' : inq ? 'in' : 'add'; b.textContent = now ? 'กำลังเล่น' : inq ? 'อยู่ในคิว' : 'เพิ่ม'; };
   const add = (s, next) => {
     const b = h('button', { class: 'btn sm' + (next ? '' : ' go'), 'aria-label': (next ? 'เล่นถัดไป ' : 'เพิ่มเพลง ') + s.title }); b.vid = s.vid;
-    b.onclick = async () => { b.disabled = true; try { fly(b); await api('/api/add', { vid: s.vid, next: !!next }); } catch (e) { toast(e.message, 4500); } if (!next) paint(b); else b.disabled = false; };
+    b.onclick = async () => { b.disabled = true; try { fly(b); await api('/api/add', { vid: s.vid, next: !!next }); added?.(s); } catch (e) { toast(e.message, 4500); } if (!next) paint(b); else b.disabled = false; };
     if (next) b.textContent = 'ถัดไป'; else { btns.add(b); paint(b); } return b;
   };
   function fly(b) {
@@ -321,12 +321,13 @@ export function searchView(root, { host, flyTo, keep }) {
   async function drawHome() {
     const me = ++turn; if (home) show(home());
     let d, rd; try { [d, rd] = await Promise.all([api('/api/home'), ready().then((l) => host ? l : l.filter((c) => c.songs.length)).catch(() => [])]); } catch (e) { if (me === turn) show(note(e.message)); return; } if (me !== turn) return;
+    const recs = () => [['สำหรับคุณ', d.you || []], ['เข้ากับปาร์ตี้ตอนนี้', d.picks]].flatMap(([t, l]) => l.length ? [h('h2', {}, t),
+      h('ul', { class: 'rail' }, l.map((s) => h('li', {}, (() => { const e = shot({ ...s, dur: 0 }), b = add(s); b.className = 'btn sm'; e.append(b); return e; })(), h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, s.why))))] : []);
+    const moods = () => [rd.length > 0 && h('h2', {}, 'เลือกตามหมวด'),
+      rd.length > 0 && cats(rd, (c) => category(c, rd))];
     home = () => [
       !live.st?.hasKey && note(host ? 'ใส่ YouTube API key ในแท็บตั้งค่า เพื่อเปิดการค้นหา ระหว่างนี้วางลิงก์คลิปได้เลย' : 'ตอนนี้เพิ่มเพลงได้ด้วยการวางลิงก์คลิปจาก YouTube'),
-      ...[['สำหรับคุณ', d.you || []], ['เข้ากับปาร์ตี้ตอนนี้', d.picks]].flatMap(([t, l]) => l.length ? [h('h2', {}, t),
-      h('ul', { class: 'rail' }, l.map((s) => h('li', {}, (() => { const e = shot({ ...s, dur: 0 }), b = add(s); b.className = 'btn sm'; e.append(b); return e; })(), h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, s.why))))] : []),
-      rd.length > 0 && h('h2', {}, 'เลือกตามหมวด'),
-      rd.length > 0 && cats(rd, (c) => category(c, rd)),
+      ...(host ? [recs, moods] : [moods, recs]).flatMap((f) => f()), // มือถือเห็นหมวดก่อน กดเลือกได้เลยโดยไม่ต้องพิมพ์
       d.hits.length > 0 && h('h2', {}, 'เพลงฮิตในไทย'), d.hits.length > 0 && h('ul', { class: 'hits' }, d.hits.map(hit))
     ];
     show(home());
