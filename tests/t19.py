@@ -37,7 +37,7 @@ try:
     until(tv,13500);s=ST(tv);print(s['now'],s['queue'],tv.evaluate('[__p.v,__p.s,__p.t,!!__p.m]'))
     ok('โหลดเพลงเที่ยงคืนรอแบบเงียบ',s['eve']['arm'] and tv.evaluate('__p.v')=='YHfvQHFZ9-U' and tv.evaluate('__p.s')==2 and tv.evaluate('__p.t')<.1 and tv.evaluate('!!__p.m'));ok('เพลงที่ร้องค้างอยู่หัวคิว',[q['vid'] for q in s['queue']]==['demoSong000','demoSong001'] and s['queue'][0]['from']>30)
     r=P(c,'/api/ctl',{'do':'next'});ok('กดข้ามระหว่างนับไม่ได้','error' in r)
-    HR=lambda:tv.evaluate("import('/assets/eve.js').then(m=>({at:m.heard.at,want:15-__left()/1000,booms:m.heard.booms,ready:m.heard.ready}))")
+    HR=lambda:tv.evaluate("import('/assets/eve.js').then(m=>({at:m.heard.at,want:15-__left()/1000,booms:m.heard.booms,bursts:m.heard.bursts,ready:m.heard.ready}))")
     x=HR();print(x);ok('ดนตรีนับถอยหลังเล่นตรงเวลา',x['ready'] and x['at']>0 and abs(x['at']-x['want'])<.12 and x['booms']==0)
     until(tv,6600);ok('สิบวินาทีสุดท้าย',PH(tv)=='ten' and tv.inner_text('#even')=='7');v=tv.evaluate(OVER);print(v);ok('สิบวินาทีสุดท้ายไม่ทับวิดีโอ',v=='');shot(tv,'ten')
     until(tv,2700);shot(tv,'three');until(tv,300);ok('ยังไม่เล่นก่อนเวลา',tv.evaluate('__p.s')==2);until(tv,-900);ev=[e for e in tv.evaluate('__ev') if e[0]=='YHfvQHFZ9-U'];print(ev)
@@ -45,7 +45,7 @@ try:
     x=HR();print(x);ok('เสียงกระหึ่มตรงเที่ยงคืน',abs(x['at']-x['want'])<.12)
     tv.wait_for_timeout(1500);s=ST(tv);ok('ขึ้นคำอวยพร',PH(tv)=='go' and tv.inner_text('#even')=='2570' and 'สวัสดีปีใหม่' in tv.inner_text('#eveh') and s['eve']['live']);v=tv.evaluate(OVER);print(v);ok('พลุไม่ทับวิดีโอ',v=='');shot(tv,'party')
     fps=tv.evaluate("new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>2000?r(n/2):requestAnimationFrame(f)};f()})");print('fps',fps);shot(tv,'party2')
-    x=HR();print(x);ok('มีเสียงพลุตามภาพ',3<=x['booms']<60);tv.wait_for_timeout(600);ok('ดนตรีนับจบเอง ไม่ค้างใต้เพลง',HR()['at']==-1)
+    x=HR();print(x);ok('พลุทุกลูกมีเสียง',x['booms']>=6 and x['booms']==x['bursts']);tv.wait_for_timeout(600);ok('ดนตรีนับจบเอง ไม่ค้างใต้เพลง',HR()['at']==-1)
     tv.evaluate('__p.t=196');tv.wait_for_function('__p.v==="demoSong000"',timeout=15000);tv.wait_for_timeout(1200);s=ST(tv);print(tv.evaluate('__log'),s['now'],s['eve']);ok('จบแล้วร้องต่อจากจุดเดิม',s['now']['vid']=='demoSong000' and tv.evaluate('__p.t')>30 and tv.evaluate('__p.s')==1 and PH(tv)=='' and [q['vid'] for q in s['queue']]==['demoSong001']);shot(tv,'after')
     # ---- ซ้อม เปิดปิดด้วยมือ คลิปเสีย และหยุดกลางทาง
     boot(7200);tv.close();tv=page(1280,720,'/tv');tv.click('#begin');tv.wait_for_timeout(900);c.close();c=page(1440,860,'/control?app=1');P(c,'/api/add',{'vid':'demoSong001'});c.wait_for_timeout(1500);c.click('#nav [data-k=home]')
@@ -54,7 +54,7 @@ try:
     c.click('#v-home .evecard .btn:text-is("เปลี่ยนเพลง")');c.wait_for_timeout(600);shot(c,'songs');ok('มีเพลงปีใหม่ให้เลือก',c.locator('#evl .pick').count()==15);c.click('#evl .pick:has-text("Happy New Year"):has-text("ABBA")');c.wait_for_timeout(600);ok('เปลี่ยนเพลงได้','ABBA' in c.inner_text('#v-home .evesong'))
     tv.evaluate("window.__bad='3Uo0JAUWijM'");c.click('#v-home .evetry');tv.wait_for_timeout(1500);track(tv);ok('ซ้อมขึ้นจอทันที',PH(tv)=='wait' and 'กำลังซ้อม' in tv.inner_text('#eves'));until(tv,11500);s=ST(tv);print(s['now']);ok('คลิปเสียเปลี่ยนเพลงให้ก่อนเที่ยงคืน',s['now']['vid']=='YHfvQHFZ9-U' and s['eve']['arm'] and tv.evaluate('[__p.v,__p.s].join()')=='YHfvQHFZ9-U,2')
     until(tv,-1500);ok('ซ้อมแล้วเพลงเริ่มและขึ้นปี 2570',PH(tv)=='go' and tv.inner_text('#even')=='2570' and tv.evaluate('[__p.v,__p.s,!!__p.m].join()')=='YHfvQHFZ9-U,1,false');c.wait_for_timeout(300);shot(tv,'try720')
-    c.click('#v-home .evetry');tv.wait_for_timeout(1500);s=ST(tv);print(s['now'],s['eve']);ok('หยุดซ้อมแล้วเสียงหยุดด้วย',HR()['at']==-1);ok('หยุดซ้อมแล้วเพลงเดิมกลับมา ของจริงยังตั้งอยู่',s['now']['vid']=='demoSong001' and tv.evaluate('__p.v')=='demoSong001' and tv.evaluate('__p.s')==1 and not s['eve']['try'] and s['eve']['at']>0 and PH(tv)=='')
+    c.click('#v-home .evetry');tv.wait_for_timeout(1500);s=ST(tv);print(s['now'],s['eve']);x=HR();ok('พลุตอนซ้อมมีเสียงทุกลูก',x['booms']>=6 and x['booms']==x['bursts']);ok('หยุดซ้อมแล้วเสียงหยุดด้วย',HR()['at']==-1);ok('หยุดซ้อมแล้วเพลงเดิมกลับมา ของจริงยังตั้งอยู่',s['now']['vid']=='demoSong001' and tv.evaluate('__p.v')=='demoSong001' and tv.evaluate('__p.s')==1 and not s['eve']['try'] and s['eve']['at']>0 and PH(tv)=='')
     # ---- จอทีวีโหลดใหม่และโปรแกรมเปิดใหม่ตอนใกล้เที่ยงคืน
     boot(24,True);tv.wait_for_timeout(3500);tv.reload();tv.wait_for_timeout(2500);track(tv);print(left(tv));ok('โหลดหน้าใหม่แล้วเริ่มต่อเอง',tv.evaluate('kqOn()') and PH(tv)=='wait')
     until(tv,12500);boot(12,True);tv.wait_for_timeout(2500);track(tv);s=ST(tv);print(s['now'],s['eve'],left(tv));ok('โปรแกรมเปิดใหม่กลางการนับ ยังรออยู่',s['eve']['arm'] and s['now']['byId']=='nye' and tv.evaluate('__p.s')==2);until(tv,-1200);print(tv.evaluate('[__p.v,__p.s,!!__p.m].join()'));ok('ยังเริ่มเพลงที่เลือกเองตอนเที่ยงคืน',PH(tv)=='go' and tv.evaluate('[__p.v,__p.s,!!__p.m].join()')=='3Uo0JAUWijM,1,false')

@@ -13,7 +13,7 @@ export function eveStage({ close, stop }) {
   const size = () => { const z = Math.min(1, 1600 / innerWidth); W = innerWidth; H = innerHeight; cv.width = W * z; cv.height = H * z; g.setTransform(z, 0, 0, z, 0, 0); g.lineCap = 'round'; }; // จอ 4K วาดที่ 1600 พอ ภาพไม่กระตุก
   const spark = (x, y, a, v, col, o = {}) => P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, d: .6, f: 1.25, gr: 70, w: 3.8, col, ...o });
   const bang = (x) => { const age = performance.now() - since; boom(x / W * 2 - 1, (.6 + R() * .4) * (age < 20000 ? 1 : age < 60000 ? .75 : .5), vol); };
-  function burst(x, y) { bang(x);
+  function burst(x, y) { heard.bursts++; bang(x);
     const k = Math.min(W, H) * (.42 + R() * .3), t = R(), a = pickC(), b = pickC();
     if (t < .22) for (let i = 0; i < 64; i++) spark(x, y, i / 64 * 6.283, k * .8, a, { d: .7 }); // วงแหวน
     if (t < .22) for (let i = 0; i < 26; i++) spark(x, y, R() * 6.283, k * .35 * R(), '#FFF1C9', { d: .8 });
@@ -74,7 +74,7 @@ export function eveStage({ close, stop }) {
 }
 
 // เสียงนับถอยหลังและเสียงพลุ สร้างเองด้วย sound/make.py เที่ยงคืนอยู่วินาทีที่ LEAD ของไฟล์พอดี
-const LEAD = 15; let ac = null, bus = null, song = null, bangs = [], loading = false, src = null, t0 = 0, last = 0;
+const LEAD = 15; let ac = null, bus = null, song = null, bangs = [], loading = false, src = null, t0 = 0, near = [];
 export const warmSound = () => { try { ac ||= new AudioContext(); if (ac.state !== 'running') ac.resume().catch(() => {}); load(); } catch {} };
 async function load() {
   if (loading) return; loading = true; if (!bus) { bus = ac.createDynamicsCompressor(); bus.threshold.value = -8; bus.ratio.value = 8; bus.connect(ac.destination); }
@@ -92,8 +92,8 @@ export function score(l, vol) {
 }
 // พลุเบา ๆ ใต้เพลง x = -1 ถึง 1 ซ้ายขวา k = 0 ถึง 1 ความดัง
 export function boom(x, k, vol) {
-  if (!ac || ac.state !== 'running' || !bangs.length) return; const t = ac.currentTime; if (t - last < .13) return; last = t;
-  const n = ac.createBufferSource(), g = ac.createGain(), q = ac.createStereoPanner(); n.buffer = bangs[Math.floor(R() * bangs.length)]; n.playbackRate.value = .85 + R() * .3; g.gain.value = .26 * k * vol / 100; q.pan.value = Math.max(-.7, Math.min(.7, x)); n.connect(g).connect(q).connect(bus); n.start(t + .06 + R() * .1);
+  if (!ac || ac.state !== 'running' || !bangs.length) return; const t = ac.currentTime; near = near.filter((v) => t - v < .4); const many = Math.sqrt(1 + near.length); near.push(t); // ทุกลูกมีเสียง แตกพร้อมกันหลายลูกแบ่งความดังกัน
+  const n = ac.createBufferSource(), g = ac.createGain(), q = ac.createStereoPanner(); n.buffer = bangs[Math.floor(R() * bangs.length)]; n.playbackRate.value = .85 + R() * .3; g.gain.value = .28 * k * vol / 100 / many; q.pan.value = Math.max(-.7, Math.min(.7, x)); n.connect(g).connect(q).connect(bus); n.start();
   heard.booms++;
 }
-export const heard = { booms: 0, get at() { return src ? ac.currentTime - t0 : -1; }, get ready() { return !!song && bangs.length === 5; } }; // ให้ชุดทดสอบดู
+export const heard = { booms: 0, bursts: 0, get at() { return src ? ac.currentTime - t0 : -1; }, get ready() { return !!song && bangs.length === 5; } }; // ให้ชุดทดสอบดู

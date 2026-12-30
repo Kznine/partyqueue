@@ -36,6 +36,9 @@ def sweep(y,f0,f1,blocks=48): # กรองที่ค่อย ๆ เปิ�
 def tick(high): # กลไกนาฬิกาไม้กับโลหะ
     t=T(.16); f=(2350,3900,5600) if high else (1650,2900,4300); x=sum(np.sin(2*np.pi*q*t+i)*np.exp(-t*r)*a for i,(q,r,a) in enumerate(zip(f,(70,110,170),(1,.6,.35))))
     c=bp(noise(.16),1500,7500)*np.exp(-t*420)*.9; b=np.sin(2*np.pi*(320 if high else 240)*t)*np.exp(-t*55)*.7; x=x*.5+c+b; x[:24]*=np.linspace(0,1,24); return x
+def tock(high): # สิบวินาทีสุดท้าย: หอนาฬิกาใหญ่ ทุ้มและก้อง
+    d=1.5; t=T(d); f=(392,655,1010) if high else (294,492,760); x=sum(a*np.sin(2*np.pi*q*t)*np.exp(-t*r) for q,r,a in zip(f,(9,14,26),(1,.55,.3))); x+=1.3*np.sin(2*np.pi*(73.4 if high else 65)*t)*np.exp(-t*6)
+    x+=bp(noise(d),900,3800)*np.exp(-t*190)*1.3; x[:48]*=np.linspace(0,1,48); return verb(np.stack([x,x],1),2.8,.6,3200,.035)
 def drum(f=62,d=1.1,hit=.5): # กลองใหญ่
     t=T(d); ph=2*np.pi*np.cumsum(f*(1+1.5*np.exp(-t*28)))/SR; x=np.sin(ph)*np.exp(-t*4.6)+.45*np.sin(ph*1.59)*np.exp(-t*9); return np.tanh((x+hit*bp(noise(d),180,2600)*np.exp(-t*38))*1.5)
 def horn(n,d,g0=350,g1=2200): # เครื่องเป่าทุ้ม ๆ แบบหนังตัวอย่าง
@@ -47,32 +50,30 @@ def bell(n,d=3.2):
 
 def countdown():
     L=LEAD+4.5; Z=LEAD; dry=np.zeros((int(L*SR),2)); wet=np.zeros_like(dry); low=np.zeros_like(dry)
-    # นาฬิกา: ทุกวินาที แล้วถี่ขึ้นเรื่อย ๆ
-    t=0.; k=0
-    while t<Z-.01:
-        l=Z-t; put(wet,tick(k%2==0),t,.95 if t<5 else .55+.25*(t/Z)**2,-.25 if k%2 else .25); k+=1; t+=1. if l>10 else .5 if l>5 else .25 if l>2 else .125
+    # นาฬิกา: วินาทีละครั้งตรงกับเลขบนจอ ไม่เร่ง (ผู้ใช้ขอ) สิบวินาทีสุดท้ายเปลี่ยนเป็นเสียงทุ้มก้อง
+    clock=np.zeros_like(dry)
+    for k in range(int(Z)):
+        if k<5: put(wet,tick(k%2==0),k,.95,-.25 if k%2 else .25)
+        else: put(clock,tock(k%2==1),k,.50+.035*(k-5))
     # คอร์ด Dm Bb Gm A ไต่ขึ้นแล้วจบเป็น D ตอนเที่ยงคืน
     prog=[(0,5,(38,50,57,62)),(5,7.5,(34,46,58,62,65)),(7.5,10,(31,43,58,62,67)),(10,12.5,(38,50,62,65,69)),(12.5,15,(33,45,61,64,69,73))]
     for a,b,n in prog:
         d=b-a+.35; y=sum(saw(mid(q),d,6) for q in n); x=T(d); e=np.minimum(1,x/(1.6 if a==0 else .3))*np.minimum(1,(d-x)/.35); c0,c1=(260*(18**(q/Z)) for q in(a,b)); put(wet,sweep(y,c0,c1,30)*e[:,None],a,.12 if a==0 else .045+.11*(b/Z)**1.6)
     x=T(Z-.1); put(low,np.sin(2*np.pi*36.7*x)*(x/Z)**1.4*(1+.35*np.sin(2*np.pi*2*x)),0,.30) # เบสครางต่ำ
-    # เครื่องสายรัวตั้งแต่สิบวินาทีสุดท้าย
+    # เครื่องสายรัวตั้งแต่สิบวินาทีสุดท้าย จังหวะคงที่ ดังขึ้นเรื่อย ๆ
     pat={5:(50,57,62,57),7.5:(46,53,58,53),10:(50,57,62,65),12.5:(57,61,64,69)}
     t=5.; i=0
     while t<Z-.12:
-        b=max(q for q in pat if q<=t+1e-6); n=pat[b][i%4]+(12 if t>=12.5 else 0); s=.125 if t>=10 else .25; put(wet,cello(n),t,(.30+.5*((t-5)/10)**1.3)*(1.25 if i%4==0 else .85),.35*np.sin(i)); i+=1; t+=s
+        b=max(q for q in pat if q<=t+1e-6); n=pat[b][i%4]+(12 if t>=12.5 else 0); s=.25; put(wet,cello(n),t,(.30+.5*((t-5)/10)**1.3)*(1.25 if i%4==0 else .85),.35*np.sin(i)); i+=1; t+=s
     # กลอง
-    for s in range(10): put(wet,drum(58+s*.8),5+s,.42+.045*s)
-    for s in np.arange(10,14,1.): put(wet,drum(72,.8),s+.5,.45); put(wet,drum(84,.5),s+.75,.32)
-    t=13.; k=0
-    while t<Z-.14: put(wet,drum(88+k*2,.35,.8),t,.16+.40*((t-13)/2)**1.5,.4 if k%2 else -.4); k+=1; t+=.125 if t<14 else .0625
+    for s in range(10): put(wet,drum(58+s*.8),5+s,.30+.055*s)
     # แตรหนังตัวอย่าง: 10, 5 และ 3 2 1
     for a,n,d,g in((5,(26,38,45),2.3,.30),(10,(26,38,45,50),1.8,.36),(12,(28,40,47),.8,.32),(13,(29,41,48),.8,.36),(14,(33,45,52,57),.8,.42)): put(wet,horn(n,d),a,g)
     # เสียงพุ่งขึ้น แล้วเงียบวูบเดียวก่อนระเบิด
     d=7.88; x=T(d); r=np.stack([noise(d),noise(d)],1); r=sweep(np.stack([hp(r[:,c],300) for c in(0,1)],1),350,13000,80)*(((x/d)**2.6)[:,None]); put(wet,r,7,.21)
     f=220*2**(x/d*2.0); put(wet,(np.sin(2*np.pi*np.cumsum(f)/SR)+.5*np.sin(2*np.pi*np.cumsum(f*1.498)/SR))*(x/d)**3,7,.10)
     g=np.ones(len(dry)); a,b=int((Z-.12)*SR),int(Z*SR); g[a-960:a]=np.linspace(1,.04,960); g[a:b]=.04
-    pre=(verb(wet,2.0,.30)[:len(dry)]+low+dry); pre*=g[:,None]; pre[b:]*=np.exp(-T(L-Z)*9)[:len(pre)-b,None]
+    pre=(verb(wet,2.0,.30)[:len(dry)]+low+clock); pre*=g[:,None]; pre[b:]*=np.exp(-T(L-Z)*9)[:len(pre)-b,None]
     # เที่ยงคืน: กระหึ่มหนึ่งครั้ง แล้วรีบถอยให้เพลง
     m=np.zeros((int(L*SR),2)); x=T(3.2); ph=2*np.pi*np.cumsum(30+58*np.exp(-x*7))/SR; put(m,np.tanh(np.sin(ph)*np.exp(-x*1.9)*2.2),Z,.62)
     put(m,drum(50,1.6,1.),Z,.7); put(m,np.stack([hp(noise(3.),2200)*np.exp(-T(3.)*2.0) for _ in(0,1)],1),Z,.13) # ฉาบ
@@ -95,6 +96,6 @@ if __name__=='__main__':
     cd=master(countdown()); fw=[norm(firework(k),.8) for k in(0,1,0,2,1)]; save(cd,out+'/countdown.ogg','-c:a','libopus','-b:a','128k')
     for i,x in enumerate(fw): save(x,out+f'/boom{i+1}.ogg','-c:a','libopus','-b:a','72k')
     if len(sys.argv)>1: # ตัวอย่างให้ฟังทั้งลำดับ พลุดังเท่าที่ใช้จริงเทียบกับเสียงนับ
-        m=np.zeros((int(33*SR),2)); put(m,cd,0,.8); t=LEAD+.15
+        m=np.zeros((int(33*SR),2)); put(m,cd,0,.8); t=LEAD
         while t<30: a=t-LEAD; put(m,fw[rng.integers(5)]*rng.uniform(.6,1),t,.26); t+=(.32 if a<8 else .8)*rng.uniform(.6,1.5)
         n=int(2*SR); m[-n:]*=np.linspace(1,0,n)[:,None]; save(m,sys.argv[1],'-c:a','libmp3lame','-b:a','192k')
