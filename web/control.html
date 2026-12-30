@@ -60,7 +60,7 @@ kbd{display:inline-block;min-width:32px;padding:2px 9px;border-radius:9px;backgr
 #q .m b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}#up .m b{-webkit-line-clamp:1}
 @media(hover:hover){.queue .q{position:relative}.queue .q>span{position:absolute;right:52px;top:50%;transform:translate(8px,-50%);padding:2px;border-radius:24px;background:var(--solid);opacity:0;transition:opacity .2s,transform .3s var(--ease)}.queue .q:hover>span,.queue .q:focus-within>span{opacity:1;transform:translate(0,-50%)}.queue .q .m{transition:opacity .2s}}
 @media(hover:none){.queue .q>span button:first-child{display:none}}
-#toasts{top:18px;bottom:auto}#toasts div{animation-name:drop}@keyframes drop{from{transform:translateY(-40px) scale(.9);opacity:0}}
+#toasts{top:18px;bottom:auto}body:has(.full.ytb[data-v=find]) #toasts{left:auto;right:20px;top:auto;bottom:124px;transform:none;width:300px}#toasts div{animation-name:drop}@keyframes drop{from{transform:translateY(-40px) scale(.9);opacity:0}}
 .two-col.one>:first-child{display:none}.two-col.one{max-width:640px}
 
 /* แถบเล่นเพลง */
@@ -433,7 +433,7 @@ const app = FULL ? (() => {
   // ตัวเล่นลอยตามช่องที่จองไว้ ย้ายที่ได้โดยเพลงไม่สะดุด
   function place() {
     const s = view === 'np' ? $('#slot2') : $('#slot'), r = s.getBoundingClientRect(), k = [r.left, r.top, r.width, r.height].map(Math.round).join(); if (k !== box && r.width) { box = k; Object.assign(pv.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); }
-    if (DOCK) { const p = view === 'find' ? $('#pages').getBoundingClientRect() : null, m = p ? { l: p.left, t: p.top, r: p.right, b: p.bottom } : {}, g = JSON.stringify([m, innerWidth, innerHeight]); if (g !== gap) { gap = g; up({ kq: 'hole', ...m, w: innerWidth, h: innerHeight }); } }
+    if (DOCK) { const p = view === 'find' && !document.querySelector('dialog[open]') ? $('#pages').getBoundingClientRect() : null, m = p ? { l: p.left, t: p.top, r: p.right, b: p.bottom } : {}, g = JSON.stringify([m, innerWidth, innerHeight]); if (g !== gap) { gap = g; up({ kq: 'hole', ...m, w: innerWidth, h: innerHeight }); } }
     requestAnimationFrame(place);
   }
   function over() {
