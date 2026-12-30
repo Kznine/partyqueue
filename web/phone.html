@@ -70,7 +70,7 @@ function draw() {
   $('#esttip').hidden = view !== 'ly' || !ly.est || !mayTap();
   const mine = now?.byId === me.id; $('#t1').textContent = mine ? 'ถึงคิวคุณแล้ว' : i < 0 ? 'คุณยังไม่มีเพลงในคิว' : i === 0 ? 'เตรียมตัวได้เลย' : 'ถึงคิวคุณในอีก'; $('#t2').textContent = mine ? 'ร้องเลย' : i < 0 ? 'เลือกเพลงกันเลย' : i === 0 ? 'คุณคือคนถัดไป' : i + 1 + ' เพลง';
   $('#t3').textContent = st.lockMove && !me.host ? 'เจ้าของงานล็อกคิวอยู่' : st.queue.length > 1 ? 'ลากขีดสามขีดเพื่อสลับคิว' : '';
-  $('#nowq').replaceChildren(...(now ? [pic(now), h('div', {}, h('div', { class: 'who' }, face(now.by, now.byId), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.by + ' กำลังร้อง'), h('div', { class: 'cut', style: 'font-weight:600' }, now.title))] : [])); if (view === 'queue') list.render(st.queue); $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : []));
+  $('#nowq').replaceChildren(...(now ? [pic(now), h('div', {}, h('div', { class: 'who' }, face(now.by, now.byId), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.byId === 'nye' ? now.by : now.by + ' กำลังร้อง'), h('div', { class: 'cut', style: 'font-weight:600' }, now.title))] : [])); if (view === 'queue') list.render(st.queue); $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : []));
   search.sync(st); tint(bg, now?.vid);
   const k = (now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; lines(); }); }
 }

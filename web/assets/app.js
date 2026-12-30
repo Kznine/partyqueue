@@ -56,7 +56,7 @@ export const act = (p) => p.catch((e) => { toast(e.message, 4500); });
 // ข้อมูลสดจากเครื่องหลัก
 export const live = { st: null, tick: { key: '', pos: 0, live: false }, at: 0 };
 // ---- ธีมปีใหม่: สีทองแดง พลุ ไฟประดับ และนับถอยหลัง เปิดเองช่วง 20 ธ.ค. ถึง 5 ม.ค. เว้นแต่ตั้งไว้เอง
-const season = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 20 || d.getMonth() === 0 && d.getDate() <= 5;
+export const season = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 20 || d.getMonth() === 0 && d.getDate() <= 5;
 export const festOn = () => !live.plain && (live.st?.fest === 'on' || live.st?.fest !== 'off' && !!live.st && season());
 let festT = 0, sky = null; const boxes = new Set();
 export function festive() {
@@ -94,7 +94,7 @@ function fireworks() {
     }
     lights(t);
   }
-  const loop = (t) => { id = requestAnimationFrame(loop); if (t - last > 30) draw(t); }; size(); addEventListener('resize', size); if (!still()) id = requestAnimationFrame(loop);
+  const loop = (t) => { id = requestAnimationFrame(loop); if (t - last > 30 && !live.cover) draw(t); }; size(); addEventListener('resize', size); if (!still()) id = requestAnimationFrame(loop);
   return { party(v) { if (v && !many) next = 0; many = v; }, stop() { cancelAnimationFrame(id); removeEventListener('resize', size); c.remove(); } };
 }
 export function connect(on) {
@@ -127,7 +127,7 @@ export const cover = (v) => '/cover/' + v;
 export const pic = (s) => h('img', { src: cover(s.vid), alt: '', loading: 'lazy', draggable: 'false' });
 const TINT = ['#FF7A6B', '#19B5D8', '#B58CFF', '#FFB02E', '#FF9EC2', '#8BE0A4', '#7CC4FF', '#FFC24B'];
 export function face(name, id, size) {
-  if (id === 'auto') { const e = h('span', { class: 'face', 'aria-hidden': 'true', style: 'background:var(--grad);color:#fff' + (size ? `;width:${size}px;height:${size}px` : '') }, icon('loop', (size || 24) * .66)); return e; }
+  if (id === 'auto' || id === 'nye') { const e = h('span', { class: 'face', 'aria-hidden': 'true', style: 'background:var(--grad);color:#fff' + (size ? `;width:${size}px;height:${size}px` : '') }, icon(id === 'nye' ? 'spark' : 'loop', (size || 24) * .66)); return e; }
   let n = 0; for (const c of id || '') n = (n * 31 + c.charCodeAt(0)) >>> 0;
   const t = name.replace(/^(พี่|ลุง|ป้า|น้า|น้อง)(?=.)/, '').replace(/^[เแโใไ](?=.)/, '');
   return h('span', { class: 'face', 'aria-hidden': 'true', style: `background:${TINT[n % TINT.length]}` + (size ? `;width:${size}px;height:${size}px;font-size:${size / 2 + 1}px` : '') }, [...t][0] || '');
@@ -214,7 +214,7 @@ export function queueList(root, { extra, canMove, me, scroller, move }) {
       let e = els.get(s.key); const fresh = !e; if (fresh) els.set(s.key, e = row(s));
       if (root.children[i] !== e) root.insertBefore(e, root.children[i] || null);
       e.title2.textContent = s.title; const mine = me && s.byId === me();
-      e.classList.toggle('mine', !!mine); e.who.replaceChildren(face(s.by, s.byId), h('span', { class: 'cut' }, s.byId === 'auto' ? s.why : (mine ? 'คุณ' : s.by) + ' เพิ่ม'));
+      e.classList.toggle('mine', !!mine); e.who.replaceChildren(face(s.by, s.byId), h('span', { class: 'cut' }, s.byId === 'auto' ? s.why : (mine ? 'คุณ' : s.by) + (s.from ? ' ร้องค้างไว้' : ' เพิ่ม')));
       e.more.replaceChildren(...(extra?.(s, mine) || [])); const ok = canMove(); e.grip.hidden = !ok; e.grip.setAttribute('aria-label', 'ลากเพื่อสลับคิว ' + s.title + ' หรือกดลูกศรขึ้นลง');
       if (fresh && !first && !still()) e.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 800, easing: 'cubic-bezier(.16,1,.3,1)' });
     });

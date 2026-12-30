@@ -158,7 +158,7 @@ func plain(l []Song) []Song {
 	for _, s := range l {
 		if !seen[s.VID] {
 			seen[s.VID] = true
-			s.Key, s.By, s.ByID, s.Why, s.At = "", "", "", "", 0
+			s.Key, s.By, s.ByID, s.Why, s.At, s.From, s.Kar = "", "", "", "", 0, 0, 0
 			out = append(out, s)
 		}
 	}

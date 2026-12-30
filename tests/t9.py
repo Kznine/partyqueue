@@ -19,6 +19,8 @@ try:
         c=b.new_context(viewport={'width':w,'height':h},locale='th-TH');c.route('https://www.youtube.com/iframe_api',lambda r:r.fulfill(path='/home/claude/test/yt_fake.js',content_type='text/javascript'));p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)));p.clock.install(time=at);p.goto(L+url);p.wait_for_timeout(1300);return p
     P=lambda p,u,d:p.evaluate('([u,d])=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}).then(r=>r.json())',[u,d])
     fest=lambda p:p.evaluate('document.documentElement.dataset.fest||""');N=lambda p:p.locator('.nye:visible').all_inner_texts()
+    # หน้าเต็มจอปิดไว้ ชุดนี้ดูกล่องเล็ก ส่วนหน้าเต็มจออยู่ใน t19
+    z=page(800,600,NOV,'/control');P(z,'/api/ctl',{'do':'eveOn','on':False});z.close()
     # พื้นอ่านออก: ตัวหนังสือขาวบนปุ่มไล่สี และสีเน้นบนพื้น
     p=page(1440,860,NOV,'/control?app=1');ok('นอกช่วงปีใหม่ธีมไม่เปิดเอง',fest(p)=='' and N(p)==[] and p.locator('.sky').count()==0);p.click('#qtabs [data-t=s]');p.click('#qset .sw:has-text("ธีมปีใหม่")');p.wait_for_timeout(500);ok('เปิดเองได้จากสวิตช์',fest(p)=='ny' and p.locator('.sky').count()==1 and N(p)==[]);p.click('#qset .sw:has-text("ธีมปีใหม่")');p.wait_for_timeout(500);ok('ปิดแล้วกลับเป็นธีมเดิม',fest(p)=='' and p.locator('.sky').count()==0)
     q=page(1440,860,NYE,'/control?app=1');ok('ตั้งปิดไว้แล้วไม่เปิดเอง',fest(q)=='');q.click('#qtabs [data-t=s]');q.click('#qset .sw:has-text("ธีมปีใหม่")');q.click('#qtabs [data-t=q]');q.wait_for_timeout(600);print(N(q));ok('แอปนับถอยหลัง',fest(q)=='ny' and any('2570' in x and '2 วัน' in x for x in N(q)));p.close()

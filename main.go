@@ -47,6 +47,8 @@ type Song struct {
 	At      int64    `json:"at,omitempty"`
 	By      string   `json:"by,omitempty"`
 	ByID    string   `json:"byId,omitempty"`
+	From    float64  `json:"from,omitempty"` // ร้องค้างไว้ เล่นต่อจากวินาทีนี้
+	Kar     int      `json:"kar,omitempty"`  // ค้างไว้ตอนใช้คลิปคาราโอเกะตัวที่เท่าไร นับจาก 1
 }
 
 type State struct {
@@ -86,6 +88,7 @@ type State struct {
 	StopAt    int64    `json:"stopAt"`
 	Undo      string   `json:"undo"`
 	Ratio     float64  `json:"ratio"` // สัดส่วนของคลิปที่กำลังเล่น
+	Eve       Eve      `json:"eve"`
 }
 
 type Guest struct {
@@ -160,6 +163,7 @@ type App struct {
 	fails    int
 	restart  chan struct{}
 	exe      string
+	eveBad   map[string]bool // คลิปเที่ยงคืนที่ลองแล้วเล่นไม่ได้
 }
 
 func randHex(n int) string {
@@ -263,6 +267,14 @@ func newApp(dir string) (*App, error) {
 		a.st.Alts = []string{}
 	}
 	a.st.TV, a.st.Pub, a.st.NewVer, a.st.Undo = "", "", "", ""
+	a.eveBad = map[string]bool{}
+	a.st.Eve.Clock = 0
+	if e := &a.st.Eve; e.Try { // ปิดโปรแกรมกลางการซ้อม
+		if isEve(a.st.Now) {
+			a.st.Now = nil
+		}
+		e.Try, e.Arm, e.Live, e.At, e.Show = false, false, false, 0, ""
+	}
 	if a.st.AutoBy == "" {
 		a.st.AutoBy = "mix"
 	}
@@ -428,27 +440,49 @@ func (a *App) posNowLocked() (p float64, known bool) {
 	return p, !a.posAt.IsZero()
 }
 
-func (a *App) nextLocked() {
-	if n := a.st.Now; n != nil {
-		n.At = time.Now().UnixMilli()
-		a.history = append(a.history, *n)
-		if len(a.history) > 200 {
-			a.history = a.history[len(a.history)-200:]
-		}
-		p := a.cfg.Plays[n.VID]
-		if p == nil {
-			c := *n
-			c.Key, c.By, c.ByID = "", "", ""
-			p = &Play{Song: c}
-			a.cfg.Plays[n.VID] = p
-		}
-		if at, ok := a.posNowLocked(); ok && a.skipping && n.Dur > 60 && at < float64(n.Dur)*.35 { // กดข้ามตั้งแต่ต้น ไม่นับว่าชอบ
-			p.Skips++
-		} else {
-			p.Count++
-			p.Last = time.Now()
-		}
+// nowDoneLocked เก็บเพลงที่เพิ่งร้องลงประวัติ
+func (a *App) nowDoneLocked() {
+	n := a.st.Now
+	if n == nil {
+		return
 	}
+	n.From, n.Kar = 0, 0
+	if isEve(n) {
+		if !a.st.Eve.Try {
+			n.At = time.Now().UnixMilli()
+			a.history = append(a.history, *n)
+		}
+		return
+	}
+	n.At = time.Now().UnixMilli()
+	a.history = append(a.history, *n)
+	if len(a.history) > 200 {
+		a.history = a.history[len(a.history)-200:]
+	}
+	p := a.cfg.Plays[n.VID]
+	if p == nil {
+		c := *n
+		c.Key, c.By, c.ByID = "", "", ""
+		p = &Play{Song: c}
+		a.cfg.Plays[n.VID] = p
+	}
+	if at, ok := a.posNowLocked(); ok && a.skipping && n.Dur > 60 && at < float64(n.Dur)*.35 { // กดข้ามตั้งแต่ต้น ไม่นับว่าชอบ
+		p.Skips++
+	} else {
+		p.Count++
+		p.Last = time.Now()
+	}
+}
+
+func (a *App) nextLocked() {
+	if e := &a.st.Eve; e.Arm { // นับถอยหลังอยู่ เพลงเที่ยงคืนโหลดรอแล้ว
+		return
+	} else if isEve(a.st.Now) {
+		a.nowDoneLocked()
+		a.st.Now = nil
+		e.Live, e.Try, e.At, e.Show = false, false, 0, ""
+	}
+	a.nowDoneLocked()
 	a.st.Now = nil
 	if len(a.st.Queue) > 0 {
 		n := a.st.Queue[0]
@@ -469,7 +503,10 @@ func (a *App) nextLocked() {
 func (a *App) startLocked(n Song) {
 	a.st.Now, a.st.Playing, a.st.VocalOn = &n, true, true
 	a.st.Alts, a.st.Alt = append([]string{}, a.cfg.Pairs[n.VID]...), 0
-	a.pos, a.posAt = 0, time.Time{}
+	if n.Kar > 0 && n.Kar <= len(a.st.Alts) {
+		a.st.VocalOn, a.st.Alt = false, n.Kar-1
+	}
+	a.pos, a.posAt = n.From, time.Time{}
 	go a.yt.prepareLyrics(n)
 	go a.yt.ensureRatio(n.VID)
 	a.autoDirtyLocked()
@@ -964,8 +1001,14 @@ func (a *App) control(c *ctx) (any, error) {
 		}
 		return nil, nil
 	}
+	if strings.HasPrefix(in.Do, "eve") {
+		return nil, a.eveControl(in.Do, in.Text, in.On)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.st.Eve.Arm && (in.Do == "next" || in.Do == "now" || in.Do == "seek" || in.Do == "restart" || in.Do == "play" || in.Do == "toggle") {
+		return nil, fail(409, "กำลังนับถอยหลัง เพลงจะเริ่มเองตอนครบเวลา")
+	}
 	if a.toolLocked(in.Do, in.On, in.Value) {
 		a.changedLocked()
 		return nil, nil
@@ -1114,7 +1157,7 @@ func (a *App) tvReport(c *ctx) (any, error) {
 			a.changedLocked()
 		}
 	case "ended":
-		if a.stopDueLocked() {
+		if !isEve(a.st.Now) && a.stopDueLocked() {
 			n := *a.st.Now
 			n.At = time.Now().UnixMilli()
 			a.history, a.st.Now = append(a.history, n), nil
@@ -1124,6 +1167,10 @@ func (a *App) tvReport(c *ctx) (any, error) {
 		}
 		a.changedLocked()
 	case "error":
+		if isEve(a.st.Now) {
+			a.eveBrokeLocked(in.Code)
+			return nil, nil
+		}
 		if !a.st.VocalOn && len(a.st.Alts) > 0 {
 			i := a.st.Alt
 			a.st.Alts = append(append([]string{}, a.st.Alts[:i]...), a.st.Alts[i+1:]...)
@@ -1373,6 +1420,8 @@ func main() {
 	go a.tunnel()
 	go a.watchNet()
 	go a.watchDoor()
+	go a.watchClock()
+	go a.watchEve()
 	go a.yt.background()
 	if a.st.Now != nil {
 		go a.yt.prepareLyrics(*a.st.Now)
