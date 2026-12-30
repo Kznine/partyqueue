@@ -114,6 +114,7 @@ type Config struct {
 	Sets         []Set
 	Mods         []Set // ที่เจ้าของงานแก้หมวดพร้อมใช้ไว้ เก็บเฉพาะส่วนต่าง อัปเดตโปรแกรมแล้วไม่หาย
 	ExtSeen      time.Time
+	ExtBad       bool // ส่วนขยายเปิดหน้าแอปไม่ขึ้นครั้งล่าสุด มักเพราะโฟลเดอร์ถูกย้ายหรือลบ
 	ExtVer       string
 }
 
@@ -141,6 +142,8 @@ type App struct {
 	pubURL   string
 	undoQ    []Song
 	extPath  string
+	panelAt  time.Time // หน้าของโปรแกรมในส่วนขยายโหลดสำเร็จล่าสุด
+	helloAt  time.Time
 	pubID    string
 	pubStop  func()
 	pubKick  chan struct{}
@@ -660,6 +663,8 @@ func (a *App) routes() http.Handler {
 				}
 				w.Header().Set("Content-Security-Policy", who)
 				a.mu.Lock()
+				a.panelAt = time.Now()
+				a.cfg.ExtBad = false
 				a.cfg.ExtSeen = time.Now()
 				a.mu.Unlock()
 			}
@@ -1149,7 +1154,7 @@ func (a *App) openWindow(c *ctx) (any, error) {
 	one := in.Page == "control" && a.dockLocked()
 	a.mu.Unlock()
 	if one {
-		openBrowser(dockURL)
+		a.openDock(22*time.Second, 10*time.Second)
 	} else {
 		if in.Page == "panel" { // หน้าควบคุมแบบเดิม แยกหน้าต่าง
 			in.Page = "control"
@@ -1279,6 +1284,12 @@ func openBrowser(url string) {
 	case "darwin":
 		c = exec.Command("open", url)
 	default:
+		if p := os.Getenv("KQ_OPENED"); p != "" { // ชุดทดสอบดูว่าเปิดหน้าไหน
+			if f, err := os.OpenFile(p, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+				_, _ = fmt.Fprintln(f, url)
+				_ = f.Close()
+			}
+		}
 		return
 	}
 	_ = c.Start()
@@ -1369,10 +1380,12 @@ func main() {
 	fmt.Printf("\n  คิวเพลงปาร์ตี้ (Party Queue %s)\n\n  TV       http://localhost:%d/tv\n  Control  %s/control   PIN %s\n  Guests   %s\n\n  อย่าปิดหน้าต่างนี้ระหว่างงาน (keep this window open)\n\n", version, a.port, addr, pin, addr)
 	if os.Getenv("KQ_NO_BROWSER") == "" {
 		a.mu.Lock()
-		one := a.dockLocked()
+		one, bad := a.dockLocked(), a.cfg.ExtBad
 		a.mu.Unlock()
-		if one { // แอปเล่นเพลงในตัวได้ จอทีวีเปิดจากปุ่มในแอปเมื่อจัดปาร์ตี้
-			openBrowser(dockURL)
+		if one && bad {
+			openBrowser(fixURL)
+		} else if one { // แอปเล่นเพลงในตัวได้ จอทีวีเปิดจากปุ่มในแอปเมื่อจัดปาร์ตี้
+			a.openDock(22*time.Second, 10*time.Second)
 		} else {
 			openBrowser(fmt.Sprintf("http://localhost:%d/tv", a.port))
 		}

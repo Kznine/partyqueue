@@ -403,10 +403,14 @@ const app = FULL ? (() => {
     }).catch(() => {}), 120);
   }
   sf.oninput = seek; const packs = () => ready().then((l) => { R = l; rcat.replaceChildren(h('h3', { style: 'margin-bottom:12px' }, 'หมวดเพลง'), catGrid()); if (view === 'home') home(); if (view === 'list') drawList(); if (sf.value) seek(); }).catch(() => {});
-  const eve = nye();
+  const eve = nye(), broke = h('div', { id: 'broke', class: 'note', hidden: true, style: 'gap:10px;text-align:start;justify-items:start' });
+  if (!DOCK && new URLSearchParams(location.search).get('ext') === '1') api('/api/settings').then((s) => {
+    if (!s.local) return; const copy = (t) => h('button', { class: 'btn sm', style: 'height:auto;min-height:44px;overflow-wrap:anywhere;white-space:normal;text-align:start', onclick: () => navigator.clipboard.writeText(t).then(() => toast('คัดลอกแล้ว'), () => toast(t, 8000)) }, t);
+    broke.replaceChildren(h('h2', {}, 'Chrome หาส่วนขยายไม่เจอ แต่แอปใช้ได้ตามปกติ'), h('p', { class: 'sub' }, 'ปิดหน้าต่างสีเทาได้เลย ถ้าอยากให้ YouTube กลับมาอยู่กลางแอป ทำครั้งเดียวตามนี้'), h('p', {}, '1. เปิดหน้านี้ใน Chrome แล้วกดนำออก (Remove) ที่ คิวเพลงปาร์ตี้'), copy('chrome://extensions'), h('p', {}, '2. กดโหลดส่วนขยายที่คลายแพ็กแล้ว (Load unpacked) แล้ววางที่อยู่นี้ในช่องโฟลเดอร์'), copy(s.extPath), h('p', {}, '3. กลับมากดปุ่มนี้'), h('button', { class: 'btn go', onclick: () => act(api('/api/open', { page: 'control' })) }, 'ลองเปิดแบบมี YouTube')); broke.style.display = 'grid'; broke.hidden = false;
+  }).catch(() => {});
   function home() {
     const n = st?.now || L.history[0], sec = (t, l, f, c = 'tiles') => l.length ? [h('h2', {}, t), h('div', { class: c }, l.map(f))] : [];
-    $('#v-home').replaceChildren(eve, ...(n ? [h('div', { id: 'hero' }, h('div', {}, h('p', {}, st?.now ? 'กำลังเล่น' : 'ฟังต่อจากครั้งก่อน'), h('h1', { class: 'two' }, n.title), h('button', { class: 'btn', onclick: () => st?.now ? go('np') : one(n) }, st?.now ? 'เปิดหน้ากำลังเล่น' : 'เล่นต่อ')), pic(n))] : [h('div', { class: 'note' }, h('h2', {}, 'เริ่มจากค้นหาเพลงแรก'), h('p', { class: 'sub', style: 'margin:6px 0 14px' }, 'เพลงที่เล่นและเพลย์ลิสต์จะมาอยู่ที่หน้านี้'), h('button', { class: 'btn go', onclick: () => go('find') }, DOCK ? 'เปิด YouTube' : 'ค้นหาเพลง'))]),
+    $('#v-home').replaceChildren(eve, broke, ...(n ? [h('div', { id: 'hero' }, h('div', {}, h('p', {}, st?.now ? 'กำลังเล่น' : 'ฟังต่อจากครั้งก่อน'), h('h1', { class: 'two' }, n.title), h('button', { class: 'btn', onclick: () => st?.now ? go('np') : one(n) }, st?.now ? 'เปิดหน้ากำลังเล่น' : 'เล่นต่อ')), pic(n))] : [h('div', { class: 'note' }, h('h2', {}, 'เริ่มจากค้นหาเพลงแรก'), h('p', { class: 'sub', style: 'margin:6px 0 14px' }, 'เพลงที่เล่นและเพลย์ลิสต์จะมาอยู่ที่หน้านี้'), h('button', { class: 'btn go', onclick: () => go('find') }, DOCK ? 'เปิด YouTube' : 'ค้นหาเพลง'))]),
       ...(R.length ? [h('h2', {}, 'เลือกตามหมวด'), catGrid()] : []), ...sec('เพลย์ลิสต์ของคุณ', L.sets.slice(0, 8), setTile), ...sec('แนะนำสำหรับคุณ', picks.slice(0, 12), tile), ...sec('จากเพลงที่คุณเพิ่ม', you.slice(0, 12), tile), ...sec('ฟังบ่อย', L.top.slice(0, 10), tile), ...sec('ฟังล่าสุด', plainly(L.history).slice(0, 10), tile));
   }
   const hint = () => api('/api/home').then((d) => { picks = d.picks || []; you = d.you || []; if (view === 'home') home(); }).catch(() => {});

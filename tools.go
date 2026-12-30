@@ -27,6 +27,39 @@ const extOrigin = "chrome-extension://eienkfalepagnhogjdgobeaghchmagdf"
 // dockURL เปิด YouTube เป็นหน้าต่างแอป ส่วนขยายเห็น kq=1 แล้ววางคิวไว้ฝั่งขวา
 const dockURL = "https://www.youtube.com/?kq=1"
 
+// fixURL แอปแบบไม่พึ่งส่วนขยาย พร้อมวิธีติดตั้งส่วนขยายใหม่
+const fixURL = "http://localhost:8080/control?app=1&ext=1"
+
+// openDock เปิดหน้าต่าง YouTube แล้วเฝ้าดูว่าหน้าแอปขึ้นจริง ถ้าไม่ขึ้นภายในเวลา เปิดแอปแบบไม่พึ่งส่วนขยายแทน
+// เกิดเมื่อโฟลเดอร์ส่วนขยายถูกย้ายหรือลบ Chrome จะแสดงหน้าเทาว่าหาไฟล์ไม่เจอ และส่วนขยายแก้ตัวเองไม่ได้
+func (a *App) openDock(wait, after time.Duration) {
+	from := time.Now()
+	openBrowser(dockURL)
+	go func() {
+		for end := from.Add(wait); time.Now().Before(end); time.Sleep(250 * time.Millisecond) {
+			a.mu.Lock()
+			ok, hi := a.panelAt.After(from), a.helloAt
+			a.mu.Unlock()
+			if ok {
+				return
+			}
+			if hi.After(from) && time.Since(hi) > after { // หน้าต่างเปิดแล้ว แต่หน้าแอปไม่มา
+				break
+			}
+		}
+		a.mu.Lock()
+		ok := a.panelAt.After(from)
+		if !ok {
+			a.cfg.ExtBad = true
+			a.changedLocked()
+		}
+		a.mu.Unlock()
+		if !ok {
+			openBrowser(fixURL)
+		}
+	}()
+}
+
 var extVersion = func() string {
 	var m struct{ Version string }
 	b, _ := extFS.ReadFile("extension/manifest.json")
@@ -50,6 +83,9 @@ func (a *App) extHello(c *ctx) (any, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.helloAt.IsZero() || time.Since(a.helloAt) > time.Minute {
+		a.helloAt = time.Now()
+	}
 	if v := cleanText(in.Ver, 12); v != a.cfg.ExtVer || time.Since(a.cfg.ExtSeen) > time.Hour {
 		a.cfg.ExtVer, a.cfg.ExtSeen = v, time.Now()
 		a.changedLocked()
@@ -93,9 +129,17 @@ func (a *App) extDir() string {
 	return filepath.Join(a.dir, "PartyQueue-Chrome")
 }
 
-// writeExt วางไฟล์ส่วนขยายไว้ข้างโปรแกรม เพื่อให้ Chrome โหลดได้
+// writeExt วางไฟล์ส่วนขยายไว้ในโฟลเดอร์ข้อมูล ซึ่งไม่หายเมื่อย้ายหรือแตกไฟล์โปรแกรมใหม่ และข้างโปรแกรมสำหรับเครื่องที่ติดตั้งไว้ก่อน 1.18
 func (a *App) writeExt() {
-	d := a.extDir()
+	d := filepath.Join(a.dir, "PartyQueue-Chrome")
+	putExt(a.extDir())
+	putExt(d)
+	a.mu.Lock()
+	a.extPath = d
+	a.mu.Unlock()
+}
+
+func putExt(d string) {
 	_ = os.MkdirAll(d, 0o755)
 	l, _ := fs.ReadDir(extFS, "extension")
 	for _, f := range l {
@@ -107,9 +151,6 @@ func (a *App) writeExt() {
 			_ = os.WriteFile(p, b, 0o644)
 		}
 	}
-	a.mu.Lock()
-	a.extPath = d
-	a.mu.Unlock()
 }
 
 func plain(l []Song) []Song {

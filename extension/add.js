@@ -80,6 +80,7 @@ if (dock) {
   addEventListener('message', (e) => { if (e.origin !== from || e.source !== f.contentWindow) return; if (['hole', 'off'].includes(e.data?.kq)) cut(e.data); if (e.data?.kq === 'quiet') video()?.pause(); });
   document.addEventListener('play', (e) => { if (e.target.closest?.('#movie_player')) { if (!hole && !off) e.target.pause(); else f.contentWindow.postMessage({ kq: 'ytplay' }, from); } }, true);
   document.addEventListener('fullscreenchange', lay); f.addEventListener('pointerenter', () => { x = y = -1; follow(); });
-  root.append(f); lay(); setInterval(() => { if (!chrome.runtime?.id) location.reload(); }, 1000); // ส่วนขยายเพิ่งโหลดตัวเองใหม่ setTimeout(() => { if (!met) cut({ kq: 'off' }); }, 5000); // โปรแกรมไม่ตอบ ก็ยังใช้ YouTube ได้ มีแค่แถบบอกอยู่ขวา
+  root.append(f); lay(); setInterval(() => { if (!chrome.runtime?.id) location.reload(); }, 1000); // ส่วนขยายเพิ่งโหลดตัวเองใหม่
+  setTimeout(() => { if (!met) cut({ kq: 'off' }); }, 8000); // โปรแกรมไม่ตอบ ก็ยังใช้ YouTube ได้ มีแค่แถบบอกอยู่ขวา
 }
 try { chrome.runtime.sendMessage({ kq: 'hello', dock }).catch(() => {}); } catch {}
