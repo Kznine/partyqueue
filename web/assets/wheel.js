@@ -25,7 +25,7 @@ function disc(list, px) {
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, px * .0022); g.stroke();
     g.save(); g.rotate((i + .5) * s); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = DARK.has(col) ? '#2A1245' : '#fff';
     const t = list[i], room = r * .62; let f = Math.min(r * .125, r * .78 * s * .62); g.font = `600 ${f}px Mitr,Anuphan,sans-serif`; const w = g.measureText(t).width;
-    if (w > room) { f = Math.max(f * room / w, r * .036); g.font = `600 ${f}px Mitr,Anuphan,sans-serif`; } let x = t; while (x.length > 2 && g.measureText(x + '…').width > room * 1.02 && g.measureText(x).width > room) x = x.slice(0, -1); g.fillText(x === t ? t : x + '…', r * .85, f * .06); g.restore();
+    if (w > room) { f = Math.max(f * room / w * .97, r * .036); g.font = `600 ${f}px Mitr,Anuphan,sans-serif`; } let x = t; while (x.length > 2 && g.measureText(x + '…').width > room * 1.02 && g.measureText(x).width > room) x = x.slice(0, -1); g.fillText(x === t ? t : x + '…', r * .85, f * .06); g.restore();
   }
   return c;
 }
@@ -70,7 +70,7 @@ export function wheelView({ sound = false, volume = () => 100 } = {}) {
 // จอทีวี: วงล้ออยู่ซ้าย ผลอยู่ขวาบน วิดีโออยู่ขวาล่าง ไม่มีอะไรทับวิดีโอ
 export function wheelStage({ close, again, volume }) {
   const v = wheelView({ sound: true, volume }), top = h('p', { id: 'wht' }), who = h('p', { id: 'whw' }), out = h('div', { id: 'who', class: 'd', role: 'status' }), sub = h('p', { id: 'whs' });
-  const el = h('div', { id: 'wheel', hidden: true }, h('div', { id: 'whl' }, v.el), h('div', { id: 'whr' }, top, who, out, sub), h('div', { id: 'whb' }, h('button', { class: 'btn', onclick: again }, 'หมุนอีกครั้ง'), h('button', { class: 'btn', onclick: close }, 'กลับหน้าปกติ'))); document.body.append(el); let cur = '', first = true;
+  const el = h('div', { id: 'wheel', hidden: true }, h('div', { id: 'whl' }, v.el), h('div', { id: 'whr' }, top, who, out, sub), h('div', { id: 'whb' }, h('button', { class: 'btn', onclick: again }, 'หมุนอีกครั้ง'), h('button', { class: 'btn', onclick: close }, 'กลับหน้าปกติ'))); document.body.append(el); let cur = '', seen = '';
   const tell = (w, end) => {
     top.textContent = w.kind === 'who' ? 'ใครจะโดน' : w.who ? 'รางวัลของ' : 'หมุนได้อะไร'; who.textContent = w.kind === 'what' ? w.who || '' : ''; who.hidden = !who.textContent; const t = w.list[w.pick], k = w.kinds?.[w.pick]; el.classList.toggle('end', end);
     if (!end) { out.replaceChildren(); sub.textContent = 'ลุ้นไปด้วยกัน'; return; }
@@ -79,8 +79,8 @@ export function wheelStage({ close, again, volume }) {
   };
   return {
     el, view: v,
-    show(w) {
-      const was = first; first = false; if (!w) { if (cur) { cur = ''; el.hidden = true; } return; } if (w.id === cur) return; const open = !cur; cur = w.id; el.hidden = false; if (open && !still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+    show(w, old) { // old = หมุนไปก่อนที่จอนี้จะเริ่ม บอกผลเลยไม่หมุนซ้ำ
+      if (!w) { if (cur) { cur = ''; el.hidden = true; } return; } if (w.id === cur) return; const open = !cur, was = old || seen === w.id; cur = seen = w.id; el.hidden = false; if (open && !still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
       if (was) { v.go(w, { now: true }); tell(w, true); return; } tell(w, false); v.go(w, { done: () => { if (cur !== w.id) return; tell(w, true); play('win', .75 * volume() / 100); } });
     }
   };

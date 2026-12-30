@@ -159,7 +159,7 @@ async function curtain(s) {
 }
 
 // ---- เที่ยงคืนปีใหม่
-let turning = false, warm = 0, goAt = 0, seen = '', faded = false;
+let turning = false, oldW = '', warm = 0, goAt = 0, seen = '', faded = false;
 const eve = MINI ? null : eveStage({ close: () => act(ctl('eveShow', { on: false })), stop: () => act(ctl('eveStop')) }), left = () => (st?.eve?.at || 0) - time();
 const wheel = MINI ? null : wheelStage({ close: () => act(api('/api/wheel/set', { do: 'close' })), again: () => act(api('/api/wheel/set', { do: 'spin', text: st.wheel?.who ? 'both' : st.wheel?.kind })), volume: () => st?.volume ?? 100 }), wheelOn = () => !!wheel && on && !!st?.wheel && !phase();
 function phase() {
@@ -169,7 +169,7 @@ function phase() {
 const loud = () => { const l = left(); return st.eve?.at && !st.eve.off && l > 15000 && l < 20000 && st.now?.byId !== 'nye' ? st.volume * Math.max(0, (l - 15000) / 5000) : st.volume; }; // เบาเพลงลงก่อนพัก
 function goEve() { warm = 0; goAt = performance.now(); hush(); player.unMute(); player.setVolume(st.volume); if (player.getCurrentTime() > 1) player.seekTo(0, true); player.playVideo(); }
 setInterval(() => {
-  if (!st) return; const w = wheelOn(); if (w !== turning) { turning = w; document.body.classList.toggle('wheel', w); live.cover = w; fit(); } wheel?.show(w ? st.wheel : null);
+  if (!st) return; if (!on && st.wheel) oldW = st.wheel.id; const w = wheelOn(); if (w !== turning) { turning = w; document.body.classList.toggle('wheel', w); live.cover = w; fit(); } wheel?.show(w ? st.wheel : null, st.wheel?.id === oldW);
   const p = phase(); if (p !== seen) { if (p && !seen) { const v = $('#video'); v.style.transition = 'none'; fit(); v.offsetWidth; v.style.transition = ''; } seen = p; fit(); }
   eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (!on || !ready) return;
   const l = left(), f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
