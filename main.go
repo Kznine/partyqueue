@@ -70,6 +70,7 @@ type State struct {
 	HasKey    bool     `json:"hasKey"`
 	Searches  int      `json:"searches"`
 	LyricsRev int      `json:"lyricsRev"`
+	CatsRev   int      `json:"catsRev"`
 	AutoOff   bool     `json:"autoOff"`
 	AutoBy    string   `json:"autoBy"` // mix, artist, mood, library
 	AutoMood  string   `json:"autoMood"`
@@ -111,6 +112,7 @@ type Config struct {
 	Public       bool
 	NoAutoUpdate bool
 	Sets         []Set
+	Mods         []Set // ที่เจ้าของงานแก้หมวดพร้อมใช้ไว้ เก็บเฉพาะส่วนต่าง อัปเดตโปรแกรมแล้วไม่หาย
 	ExtSeen      time.Time
 	ExtVer       string
 }

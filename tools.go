@@ -59,9 +59,11 @@ func (a *App) extHello(c *ctx) (any, error) {
 }
 
 type Set struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Songs []Song `json:"songs"`
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Songs []Song   `json:"songs"`
+	Cat   bool     `json:"cat,omitempty"`  // ขึ้นเป็นหมวดให้ทุกคนเห็น รวมถึงมือถือแขก
+	Drop  []string `json:"drop,omitempty"` // เพลงของหมวดพร้อมใช้ที่เอาออก
 }
 
 // fromExt คือคำสั่งจากส่วนขยายของเราบนเครื่องหลัก เว็บทั่วไปปลอมหัว Origin นี้ไม่ได้
@@ -257,8 +259,11 @@ func (a *App) setsDo(c *ctx) (any, error) {
 	var pack []Song
 	packName := ""
 	if isReady(in.ID) {
-		if in.Do != "play" && in.Do != "queue" && in.Do != "copy" {
-			return nil, fail(409, "หมวดนี้มากับโปรแกรม แก้ไม่ได้ กดเก็บเป็นของฉันก่อนแล้วแก้ได้เลย")
+		switch in.Do {
+		case "rename", "add", "drop", "reset":
+			return a.modReady(in.ID, in.Do, cleanText(in.Name, 40), in.VID, song)
+		case "delete":
+			return nil, fail(409, "หมวดนี้มากับโปรแกรม ลบทั้งหมวดไม่ได้ แต่เปลี่ยนชื่อ เพิ่ม และเอาเพลงออกได้")
 		}
 		packName, pack = a.yt.readySongs(in.ID)
 	}
@@ -295,7 +300,7 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		if len(a.cfg.Sets) >= 60 {
 			return nil, fail(409, "บันทึกได้ไม่เกิน 60 ชุด")
 		}
-		a.cfg.Sets = append([]Set{{randHex(4), name, l[max(0, len(l)-200):]}}, a.cfg.Sets...)
+		a.cfg.Sets = append([]Set{{ID: randHex(4), Name: name, Songs: l[max(0, len(l)-200):]}}, a.cfg.Sets...)
 		n = len(l)
 	case "copy": // เก็บหมวดพร้อมใช้ไว้เป็นเพลย์ลิสต์ของตัวเอง
 		if packName == "" {
@@ -304,7 +309,7 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		if len(a.cfg.Sets) >= 60 {
 			return nil, fail(409, "บันทึกได้ไม่เกิน 60 ชุด")
 		}
-		a.cfg.Sets = append([]Set{{randHex(4), packName, plain(pack)}}, a.cfg.Sets...)
+		a.cfg.Sets = append([]Set{{ID: randHex(4), Name: packName, Songs: plain(pack)}}, a.cfg.Sets...)
 		n = len(pack)
 	case "new":
 		name := cleanText(in.Name, 40)
@@ -314,7 +319,7 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		if len(a.cfg.Sets) >= 60 {
 			return nil, fail(409, "บันทึกได้ไม่เกิน 60 ชุด")
 		}
-		x := Set{ID: randHex(4), Name: name, Songs: []Song{}}
+		x := Set{ID: randHex(4), Name: name, Songs: []Song{}, Cat: in.On}
 		if song.VID != "" {
 			x.Songs = append(x.Songs, song)
 		}
@@ -352,6 +357,11 @@ func (a *App) setsDo(c *ctx) (any, error) {
 			return nil, fail(400, "ตั้งชื่อเพลย์ลิสต์ก่อนครับ")
 		}
 		a.cfg.Sets[at].Name = name
+	case "cat": // ให้เพลย์ลิสต์นี้ขึ้นเป็นหมวด หรือเอาออกจากหมวด
+		if in.ID == likeID {
+			return nil, fail(409, "เพลงที่ชอบเป็นของคุณคนเดียว สร้างหมวดใหม่แทนได้")
+		}
+		a.cfg.Sets[at].Cat = in.On
 	case "one": // เล่นเพลงนี้เลย คิวเดิมยังรออยู่
 		if song.VID == "" {
 			return nil, fail(400, "ยังไม่ได้เลือกเพลง")
@@ -386,6 +396,9 @@ func (a *App) setsDo(c *ctx) (any, error) {
 		a.cfg.Sets = append(a.cfg.Sets[:at:at], a.cfg.Sets[at+1:]...)
 	default:
 		return nil, fail(400, "ไม่รู้จักคำสั่งนี้")
+	}
+	if in.Do == "new" || in.Do == "cat" || in.Do == "delete" || at >= 0 && at < len(a.cfg.Sets) && a.cfg.Sets[at].Cat {
+		a.st.CatsRev++
 	}
 	a.changedLocked()
 	return map[string]int{"count": n}, nil

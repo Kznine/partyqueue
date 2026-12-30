@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -331,7 +332,7 @@ func (y *YT) findAskLocked(q string) (string, cached, bool) {
 // ownSongsLocked คือเพลย์ลิสต์ เพลงที่ชอบ และเพลงที่เคยเล่นของเจ้าของงาน
 func (a *App) ownSongsLocked() []Song {
 	l := []Song{}
-	for _, s := range a.cfg.Sets {
+	for _, s := range slices.Concat(a.cfg.Sets, a.cfg.Mods) {
 		l = append(l, s.Songs...)
 	}
 	for _, p := range a.cfg.Plays {

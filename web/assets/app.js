@@ -287,13 +287,13 @@ export async function loadLyrics() { try { return timed(await api('/api/lyrics')
 
 // ช่องค้นหา ใช้ทั้งมือถือแขกและหน้าควบคุม
 // หมวดเพลงพร้อมใช้ มากับโปรแกรม ไม่ใช้โควตาค้นหา
-let packs = null, packsAt = 0;
+let packs = null, packsAt = 0, packsRev;
 export function ready() {
-  if (!packs || Date.now() - packsAt > 600000) { packsAt = Date.now(); packs = api('/api/ready').then((r) => r.cats).catch((e) => { packs = null; throw e; }); }
+  if (!packs || packsRev !== live.st?.catsRev || Date.now() - packsAt > 600000) { packsAt = Date.now(); packsRev = live.st?.catsRev; packs = api('/api/ready').then((r) => r.cats).catch((e) => { packs = null; throw e; }); }
   return packs;
 }
 export const cats = (l, open) => h('div', { class: 'moods' }, l.map((c) => h('button', { 'data-cat': c.id, style: `background:linear-gradient(120deg,${c.bg});color:${c.fg}`, onclick: () => open(c) }, h('b', {}, c.name), h('span', {}, c.songs.length + ' เพลง'))));
-export function searchView(root, { host, flyTo }) {
+export function searchView(root, { host, flyTo, keep }) {
   const input = h('input', { type: 'search', id: 'find', enterkeyhint: 'search', autocomplete: 'off', placeholder: 'ค้นหาใน YouTube หรือวางลิงก์', 'aria-label': 'ค้นหาใน YouTube หรือวางลิงก์' });
   const out = h('div', { class: 'search', 'aria-live': 'polite' }); let turn = 0, timer, only = '', last = null, home = null, watch = null, moved = false;
   document.addEventListener('scroll', () => { moved = true; }, { capture: true, passive: true });
@@ -312,13 +312,13 @@ export function searchView(root, { host, flyTo }) {
     d.animate(k, { duration: 760 }).onfinish = () => { d.remove(); t.animate([{ transform: 'none' }, { transform: 'translateY(-8px) scale(1.1)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); };
   }
   const shot = (s, ...x) => h('div', { class: 'shot' }, pic(s), s.dur ? h('span', {}, clock(s.dur)) : null, ...x);
-  const hit = (s) => h('li', { class: 'hit' }, pic(s), h('div', { class: 'm' }, h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, [s.channel, s.dur ? clock(s.dur) : ''].filter(Boolean).join(', '))), add(s));
+  const hit = (s) => h('li', { class: 'hit' }, pic(s), h('div', { class: 'm' }, h('b', { class: 'cut' }, s.title), h('div', { class: 'sub cut' }, [s.channel, s.dur ? clock(s.dur) : ''].filter(Boolean).join(', '))), keep && h('button', { class: 'ic', 'aria-label': 'ใส่หมวดหรือเพลย์ลิสต์ ' + s.title, title: 'ใส่หมวดหรือเพลย์ลิสต์', onclick: () => keep(s) }, icon('stack', 20)), add(s));
   const show = (...x) => { out.replaceChildren(...x.flat().filter(Boolean)); };
   const note = (t, ...x) => h('div', { class: 'note' }, h('p', {}, t), ...x);
 
   async function drawHome() {
     const me = ++turn; if (home) show(home());
-    let d, rd; try { [d, rd] = await Promise.all([api('/api/home'), ready().catch(() => [])]); } catch (e) { if (me === turn) show(note(e.message)); return; } if (me !== turn) return;
+    let d, rd; try { [d, rd] = await Promise.all([api('/api/home'), ready().then((l) => host ? l : l.filter((c) => c.songs.length)).catch(() => [])]); } catch (e) { if (me === turn) show(note(e.message)); return; } if (me !== turn) return;
     home = () => [
       !live.st?.hasKey && note(host ? 'ใส่ YouTube API key ในแท็บตั้งค่า เพื่อเปิดการค้นหา ระหว่างนี้วางลิงก์คลิปได้เลย' : 'ตอนนี้เพิ่มเพลงได้ด้วยการวางลิงก์คลิปจาก YouTube'),
       ...[['สำหรับคุณ', d.you || []], ['เข้ากับปาร์ตี้ตอนนี้', d.picks]].flatMap(([t, l]) => l.length ? [h('h2', {}, t),
