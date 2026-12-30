@@ -113,7 +113,7 @@ const want = () => !st?.now ? '' : !st.vocalOn && st.alts[st.alt] ? st.alts[st.a
 $('#begin').onclick = async () => {
   if (!MINI && !document.fullscreenElement) full(); $('#begin').disabled = true; await apiReady;
   if (!player) await new Promise((ok) => { player = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { ready = true; ok(); }, onStateChange: change, onError: broke } }); });
-  $('#begin').disabled = false; took = performance.now(); setTimeout(draw, 1600); on = true; key = vid = ''; resume = live.tick.key === st.now?.key ? live.tick.pos : 0;
+  $('#begin').disabled = false; took = performance.now(); setTimeout(draw, 1600); on = true; key = vid = ''; resume = live.tick.key === st?.now?.key ? live.tick.pos : 0;
   await act(api('/api/tv', { do: 'start', tv: id })); if (!MINI) listen(); draw();
 };
 function change(e) {

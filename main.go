@@ -664,7 +664,10 @@ func (a *App) routes() http.Handler {
 				w.Header().Set("Content-Security-Policy", who)
 				a.mu.Lock()
 				a.panelAt = time.Now()
-				a.cfg.ExtBad = false
+				if a.cfg.ExtBad {
+					a.cfg.ExtBad = false
+					a.changedLocked()
+				}
 				a.cfg.ExtSeen = time.Now()
 				a.mu.Unlock()
 			}
