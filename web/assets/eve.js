@@ -96,4 +96,10 @@ export function boom(x, k, vol) {
   const n = ac.createBufferSource(), g = ac.createGain(), q = ac.createStereoPanner(); n.buffer = bangs[Math.floor(R() * bangs.length)]; n.playbackRate.value = .85 + R() * .3; g.gain.value = .28 * k * vol / 100 / many; q.pan.value = Math.max(-.7, Math.min(.7, x)); n.connect(g).connect(q).connect(bus); n.start();
   heard.booms++;
 }
+// เสียงสั้นของวงล้อ gap = เว้นอย่างน้อยกี่วินาทีระหว่างครั้ง
+const clips = {}, hit = {};
+export async function play(name, vol, rate = 1, gap = 0) {
+  if (!ac || ac.state !== 'running' || !bus) return; if (gap && ac.currentTime - (hit[name] ?? -9) < gap) return; hit[name] = ac.currentTime;
+  try { const b = await (clips[name] ||= fetch('/assets/sfx/' + name + '.ogg').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((x) => ac.decodeAudioData(x))); const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = b; n.playbackRate.value = rate; g.gain.value = vol; n.connect(g).connect(bus); n.start(); heard[name] = (heard[name] || 0) + 1; } catch { delete clips[name]; }
+}
 export const heard = { booms: 0, bursts: 0, get at() { return src ? ac.currentTime - t0 : -1; }, get ready() { return !!song && bangs.length === 5; } }; // ให้ชุดทดสอบดู

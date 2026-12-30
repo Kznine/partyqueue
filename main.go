@@ -89,6 +89,7 @@ type State struct {
 	Undo      string   `json:"undo"`
 	Ratio     float64  `json:"ratio"` // สัดส่วนของคลิปที่กำลังเล่น
 	Eve       Eve      `json:"eve"`
+	Wheel     *Wheel   `json:"wheel,omitempty"`
 }
 
 type Guest struct {
@@ -119,6 +120,7 @@ type Config struct {
 	ExtSeen      time.Time
 	ExtBad       bool // ส่วนขยายเปิดหน้าแอปไม่ขึ้นครั้งล่าสุด มักเพราะโฟลเดอร์ถูกย้ายหรือลบ
 	ExtVer       string
+	Wheel        WheelCfg
 }
 
 type Play struct {
@@ -269,7 +271,7 @@ func newApp(dir string) (*App, error) {
 	}
 	a.st.TV, a.st.Pub, a.st.NewVer, a.st.Undo = "", "", "", ""
 	a.eveBad = map[string]bool{}
-	a.st.Eve.Clock = 0
+	a.st.Eve.Clock, a.st.Wheel = 0, nil
 	if e := &a.st.Eve; e.Try { // ปิดโปรแกรมกลางการซ้อม
 		if isEve(a.st.Now) {
 			a.st.Now = nil
@@ -947,6 +949,8 @@ func (a *App) routes() http.Handler {
 
 	// ควบคุมทั้งหมด (เจ้าของงาน)
 	m.HandleFunc("/api/ctl", a.api(hostOnly, "POST", a.control))
+	m.HandleFunc("/api/wheel", a.api(hostOnly, "GET", a.wheelGet))
+	m.HandleFunc("/api/wheel/set", a.api(hostOnly, "POST", a.wheelSet))
 	m.HandleFunc("/api/sets", a.api(hostOnly, "GET", a.setsGet))
 	m.HandleFunc("/api/sets/do", a.api(hostOnly, "POST", a.setsDo))
 	m.HandleFunc("/api/ext/open", a.api(hostOnly, "POST", a.openExt))

@@ -84,6 +84,7 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 <script src="/assets/qrcode.js"></script>
 <script type="module">
 import { doorWay, fixDoor, $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, nye, festOn, sw, ctl, still, toast } from '/assets/app.js';
+import { wheelStage } from '/assets/wheel.js';
 import { now as time, eveStage, warmSound, score } from '/assets/eve.js';
 const MINI = new URLSearchParams(location.search).get('mini') === '1'; document.body.classList.toggle('mini', MINI);
 live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#scan').after(nye()); $('#idle>div').append(nye(true)); $('#why').before(nye()); } await hostOnly('จอทีวี');
@@ -158,16 +159,18 @@ async function curtain(s) {
 }
 
 // ---- เที่ยงคืนปีใหม่
-let warm = 0, goAt = 0, seen = '', faded = false;
+let turning = false, warm = 0, goAt = 0, seen = '', faded = false;
 const eve = MINI ? null : eveStage({ close: () => act(ctl('eveShow', { on: false })), stop: () => act(ctl('eveStop')) }), left = () => (st?.eve?.at || 0) - time();
+const wheel = MINI ? null : wheelStage({ close: () => act(api('/api/wheel/set', { do: 'close' })), again: () => act(api('/api/wheel/set', { do: 'spin', text: st.wheel?.who ? 'both' : st.wheel?.kind })), volume: () => st?.volume ?? 100 }), wheelOn = () => !!wheel && on && !!st?.wheel && !phase();
 function phase() {
-  const e = st?.eve; if (MINI || !on || !e?.at || e.show === 'off') return ''; const l = left();
+  const e = st?.eve; if (MINI || !on || !e?.at || e.show === 'off') return ''; const l = left(); if (st.wheel && !e.live && !e.arm && l > 90000) return '';
   if (e.live && st.now?.byId === 'nye') return 'go'; if (l <= 0) return l > -60000 ? 'go' : ''; return l <= 10000 ? 'ten' : l <= 60000 || e.show === 'on' || e.arm ? 'wait' : '';
 }
 const loud = () => { const l = left(); return st.eve?.at && !st.eve.off && l > 15000 && l < 20000 && st.now?.byId !== 'nye' ? st.volume * Math.max(0, (l - 15000) / 5000) : st.volume; }; // เบาเพลงลงก่อนพัก
 function goEve() { warm = 0; goAt = performance.now(); hush(); player.unMute(); player.setVolume(st.volume); if (player.getCurrentTime() > 1) player.seekTo(0, true); player.playVideo(); }
 setInterval(() => {
-  if (!st) return; const p = phase(); if (p !== seen) { if (p && !seen) { const v = $('#video'); v.style.transition = 'none'; fit(); v.offsetWidth; v.style.transition = ''; } seen = p; fit(); }
+  if (!st) return; const w = wheelOn(); if (w !== turning) { turning = w; document.body.classList.toggle('wheel', w); live.cover = w; fit(); } wheel?.show(w ? st.wheel : null);
+  const p = phase(); if (p !== seen) { if (p && !seen) { const v = $('#video'); v.style.transition = 'none'; fit(); v.offsetWidth; v.style.transition = ''; } seen = p; fit(); }
   eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (!on || !ready) return;
   const l = left(), f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
   score(st.eve?.at && (st.eve.try || !st.eve.off) && l < 15000 ? l : null, st.volume);
@@ -185,6 +188,7 @@ addEventListener('pagehide', () => { try { if (on && !MINI && st?.eve?.at && lef
 function fit() {
   if (MINI) return;
   const p = phase(); if (p) { const v = $('#video'), r = st.ratio || 16 / 9, go = p === 'go', w = go ? Math.min(innerWidth * .7, innerHeight * .6 * r) : Math.min(Math.max(356, Math.min(560, innerWidth * .24)), innerHeight * .4 * r), hh = w / r, right = go ? (innerWidth - w) / 2 : innerWidth * .03; Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(hh) + 'px', left: Math.round(innerWidth - right - w) + 'px', top: Math.round(go ? innerHeight * .275 : innerHeight * .955 - 34 - hh) + 'px' }); return; }
+  if (wheelOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .36, innerHeight * .4 * r)); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: Math.round(innerHeight * .96 - w / r) + 'px' }); return; }
   $('#video').style.left = $('#video').style.top = '';
   const t = $('#top'), v = $('#video'), r = st?.ratio || 16 / 9; if (!t.clientWidth) return; const small = innerWidth <= 1000, big = $('#stage').classList.contains('nolyr');
   const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r));

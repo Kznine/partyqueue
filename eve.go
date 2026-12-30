@@ -121,7 +121,7 @@ func (a *App) eveArmLocked() {
 		}
 	}
 	a.eveBad = map[string]bool{}
-	a.st.Eve.Arm = true
+	a.st.Eve.Arm, a.st.Wheel = true, nil
 	s, _ := a.eveSongLocked()
 	a.startLocked(s)
 }
@@ -234,7 +234,7 @@ func (a *App) eveControl(do, text string, on bool) error {
 		if e.Try || e.Arm || e.Live {
 			return fail(409, "กำลังนับถอยหลังอยู่")
 		}
-		e.Try, e.At, e.Show = true, now.Add(eveTry).UnixMilli(), ""
+		e.Try, e.At, e.Show, a.st.Wheel = true, now.Add(eveTry).UnixMilli(), "", nil
 	default:
 		return fail(400, "ไม่รู้จักคำสั่งนี้")
 	}

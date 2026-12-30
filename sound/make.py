@@ -95,6 +95,10 @@ if __name__=='__main__':
     out=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../web/assets/sfx'); os.makedirs(out,exist_ok=True)
     cd=master(countdown()); fw=[norm(firework(k),.8) for k in(0,1,0,2,1)]; save(cd,out+'/countdown.ogg','-c:a','libopus','-b:a','128k')
     for i,x in enumerate(fw): save(x,out+f'/boom{i+1}.ogg','-c:a','libopus','-b:a','72k')
+    t=T(.09); save(norm(np.stack([(np.sin(2*np.pi*1250*t)*np.exp(-t*90)+.6*np.sin(2*np.pi*2700*t)*np.exp(-t*140)+.5*bp(noise(.09),1500,6000)*np.exp(-t*300))]*2,1),.7),out+'/peg.ogg','-c:a','libopus','-b:a','64k') # วงล้อ: หมุดกระทบ
+    m=np.zeros((int(3*SR),2)) # วงล้อ: ได้ผลแล้ว
+    for k,(a,q) in enumerate(((0,(62,66,69)),(.13,(66,69,74)),(.26,(69,74,78)),(.42,(62,69,74,78,81)))): put(m,horn(q,.16 if k<3 else 1.3,900,5000),a,.35); put(m,bell(q[-1]+12,1.8),a,.14,(-1)**k*.4)
+    put(m,drum(66,1.0),.42,.5); put(m,hp(noise(1.6),4000)*np.exp(-T(1.6)*3),.42,.10); save(norm(verb(m,1.6,.25,7000)[:len(m)],.85),out+'/win.ogg','-c:a','libopus','-b:a','96k')
     if len(sys.argv)>1: # ตัวอย่างให้ฟังทั้งลำดับ พลุดังเท่าที่ใช้จริงเทียบกับเสียงนับ
         m=np.zeros((int(33*SR),2)); put(m,cd,0,.8); t=LEAD
         while t<30: a=t-LEAD; put(m,fw[rng.integers(5)]*rng.uniform(.6,1),t,.26); t+=(.32 if a<8 else .8)*rng.uniform(.6,1.5)

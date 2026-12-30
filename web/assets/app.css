@@ -157,3 +157,16 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 #eveb{position:absolute;right:2vw;top:2.4vh;display:flex;gap:8px;transition:opacity .5s}#eveb .btn,#evet{background:rgba(255,255,255,.16);color:#fff}.quiet #eveb{opacity:0}#evet{margin-top:2vh;background:#fff;color:#2A1245;min-height:64px;font-size:22px;z-index:2}#eve[data-p=go] #evet{position:absolute;bottom:1.6vh}
 body.eve #video{position:fixed;z-index:13;margin:0}body.eve #stage{overflow:hidden;height:100dvh}body.eve #glow{display:none}
 .evecard{display:grid;gap:12px;padding:20px;border-radius:28px;text-align:start;margin-bottom:16px}.evecard .sw{width:100%}
+
+/* วงล้อปาร์ตี้ */
+.wh{display:block;width:100%;aspect-ratio:1}
+#wheel{position:fixed;inset:0;z-index:12;color:#fff;overflow:hidden;background:radial-gradient(circle at 30% 50%,#A3246B 0,#5B1A78 34%,#26105A 66%,#120833)}
+#wheel::before{content:"";position:absolute;left:30%;top:50%;width:170vmax;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(rgba(255,214,130,.1) 0 9deg,transparent 9deg 18deg);-webkit-mask-image:radial-gradient(closest-side,#000,transparent);mask-image:radial-gradient(closest-side,#000,transparent);animation:rays 60s linear infinite}@keyframes rays{to{rotate:360deg}}
+#whl{position:absolute;left:3vw;top:50%;translate:0 -50%;width:min(94vh,56vw)}
+#whr{position:absolute;right:3vw;top:7vh;width:min(38vw,calc(95vw - min(94vh,56vw)));height:43vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.6vh}
+#wht{font:500 clamp(22px,4vh,60px)/1.3 Mitr,Anuphan,sans-serif;color:#FFE3B0}#whw{font:600 clamp(28px,6vh,90px)/1.3 Mitr,Anuphan,sans-serif;overflow-wrap:anywhere}
+#who{display:grid;justify-items:center;width:100%;min-height:15vh;align-content:center}#who b{font-weight:600;line-height:1.3;padding:.05em 0;font-size:min(19vh,calc(56vw/var(--n,6)));overflow-wrap:anywhere;background:linear-gradient(180deg,#FFFBEA 15%,#FFD877 55%,#FF9A4C);-webkit-background-clip:text;background-clip:text;color:transparent}
+#who svg{width:7.5vh;height:7.5vh;color:#FFD877}#who:has(svg) b{font-size:min(14vh,calc(56vw/var(--n,6)))}#whs{font-size:clamp(18px,2.7vh,40px);color:#F3DDEB}
+#whb{position:absolute;left:2vw;top:2.4vh;display:flex;gap:8px;transition:opacity .5s}#whb .btn{background:rgba(255,255,255,.16);color:#fff}.quiet #whb{opacity:0}
+body.wheel #video{position:fixed;z-index:13;margin:0;transition:none}body.wheel #stage{overflow:hidden;height:100dvh}body.wheel #glow{display:none}
+@media(prefers-reduced-motion:reduce){#wheel::before{animation:none}}
