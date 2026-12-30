@@ -98,4 +98,4 @@ if __name__=='__main__':
     if len(sys.argv)>1: # ตัวอย่างให้ฟังทั้งลำดับ พลุดังเท่าที่ใช้จริงเทียบกับเสียงนับ
         m=np.zeros((int(33*SR),2)); put(m,cd,0,.8); t=LEAD
         while t<30: a=t-LEAD; put(m,fw[rng.integers(5)]*rng.uniform(.6,1),t,.26); t+=(.32 if a<8 else .8)*rng.uniform(.6,1.5)
-        n=int(2*SR); m[-n:]*=np.linspace(1,0,n)[:,None]; save(m,sys.argv[1],'-c:a','libmp3lame','-b:a','192k')
+        n=int(2*SR); m[-n:]*=np.linspace(1,0,n)[:,None]; save(np.tanh(m*1.0)*.9,sys.argv[1],'-c:a','libmp3lame','-b:a','192k')
