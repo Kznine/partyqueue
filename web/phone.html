@@ -18,6 +18,7 @@ header{flex:none;display:flex;align-items:center;justify-content:space-between;g
 #meb{flex:none;max-width:46%;min-height:46px;padding:0 16px 0 8px;border-radius:23px;background:var(--row);display:flex;align-items:center;gap:9px;font-weight:600;font-size:16px}
 section{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 20px;scrollbar-width:none;animation:in .5s var(--ease)}
 .search{overflow-x:clip}h2{font-size:21px}
+#s-find>.nye{flex-wrap:nowrap;padding:9px 16px;border-radius:18px}#s-find>.nye:not(.ten,.now) b{font-size:1.15em}#s-find:not(:has(.moods))>.nye{display:none}
 /* ช่องค้นหาอยู่บนสุดเสมอ */
 #s-find>.find{position:sticky;top:0;z-index:3;flex:none}#s-find>.find input{height:56px;padding-right:56px;background:var(--solid);box-shadow:0 0 0 2px var(--line)}#s-find .clear{position:absolute;right:6px;top:6px}#s-find .clear svg{position:static}input[type=search]::-webkit-search-cancel-button{display:none}
 /* ผลค้นหาเป็นแถว เห็นได้หลายเพลงต่อหนึ่งจอ ชื่อเพลงขึ้นได้สองบรรทัด */
@@ -56,7 +57,7 @@ nav button{min-height:58px;border-radius:20px;font-weight:600;font-size:15px;lin
 <div id="app" hidden>
 <header><h1 id="head" class="cut"></h1><button id="meb" aria-label="ชื่อและการตั้งค่า"></button></header>
 <section id="s-find"></section>
-<section id="s-queue" hidden><div id="turn"><p id="t1" style="font-weight:500"></p><p id="t2" class="d"></p><p id="t3" style="font-size:16px"></p><button id="pickone" class="btn" hidden>เลือกเพลง</button></div><div id="nowq"></div><ol class="queue"></ol><div id="up"></div></section>
+<section id="s-queue" hidden><div id="turn"><p id="t1" style="font-weight:500"></p><p id="t2" class="d"></p><p id="t3" style="font-size:16px;white-space:pre-line"></p><button id="pickone" class="btn" hidden>เลือกเพลง</button></div><div id="nowq"></div><ol class="queue"></ol><div id="up"></div></section>
 <p id="esttip" class="sub esttip" hidden>เนื้อเลื่อนโดยประมาณ แตะท่อนที่กำลังร้องเพื่อให้ตรง</p><section id="ly" hidden><div id="roll"></div><div id="flat"></div></section>
 <div id="mini" hidden><button></button></div>
 <nav aria-label="เมนูหลัก"></nav>
@@ -110,7 +111,7 @@ function draw() {
   $('#head').textContent = view === 'find' ? 'เลือกเพลง' : view === 'queue' ? 'คิวเพลง' : now?.title || 'เนื้อร้อง'; tabs.queue.lastChild.textContent = 'คิว ' + st.queue.length;
   $('#meb').replaceChildren(face(me.name || 'คุณ', me.id, 32), h('span', { class: 'cut' }, me.name || 'คุณ')); bar(); $('#esttip').hidden = view !== 'ly' || !ly.est || !mayTap();
   const mine = now?.byId === me.id; $('#t1').textContent = mine ? 'ถึงคิวคุณแล้ว' : i < 0 ? 'คุณยังไม่มีเพลงในคิว' : i === 0 ? 'เตรียมตัวได้เลย' : 'ถึงคิวคุณในอีก'; $('#t2').textContent = mine ? 'ร้องเลย' : i < 0 ? 'เลือกเพลงกันเลย' : i === 0 ? 'คุณคือคนถัดไป' : i + 1 + ' เพลง';
-  $('#t3').textContent = [!mine && i >= 0 ? wait(i) : '', st.lockMove && !me.host ? 'เจ้าของงานล็อกคิวอยู่' : st.queue.length > 1 ? 'กดค้างที่ขีดสามขีดแล้วลากเพื่อสลับคิว' : ''].filter(Boolean).join(' · '); $('#pickone').hidden = mine || i >= 0;
+  $('#t3').textContent = [!mine && i >= 0 ? wait(i) : '', st.lockMove && !me.host ? 'เจ้าของงานล็อกคิวอยู่' : st.queue.length > 1 ? 'ลากขีดสามขีดเพื่อสลับคิว' : ''].filter(Boolean).join('\n'); $('#pickone').hidden = mine || i >= 0;
   $('#nowq').replaceChildren(...(now ? [pic(now), h('div', {}, h('div', { class: 'who' }, face(now.by, now.byId), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.byId === 'nye' ? now.by : now.by + ' กำลังร้อง'), h('div', { class: 'cut', style: 'font-weight:600' }, now.title))] : [])); if (view === 'queue') list.render(st.queue); $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : []));
   search.sync(st); tint(bg, now?.vid);
   const k = (now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; lines(); }); }
