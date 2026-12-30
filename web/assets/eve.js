@@ -8,11 +8,12 @@ export function eveStage({ close, stop }) {
   const cv = h('canvas'), head = h('p', { id: 'eveh' }), num = h('div', { id: 'even', class: 'd' }), sub = h('p', { id: 'eves' }), hint = h('button', { id: 'evet', class: 'btn', hidden: true }, 'แตะตรงนี้หนึ่งครั้งเพื่อเปิดเพลง'), code = h('div', { id: 'eveq' }, h('div'), h('p', {}, 'สแกนเพื่อเพิ่มเพลง')), tag = h('p', { id: 'evev' });
   const stopB = h('button', { class: 'btn', onclick: stop }, 'หยุดซ้อม'), closeB = h('button', { class: 'btn', onclick: close }, 'กลับหน้าปกติ');
   const el = h('div', { id: 'eve', hidden: true }, cv, h('div', { id: 'evef' }), h('div', { id: 'evem' }, head, num, sub, hint), tag, code, h('div', { id: 'eveb' }, stopB, closeB)); document.body.append(el);
-  const g = cv.getContext('2d'); let W = 0, H = 0, id = 0, last = 0, P = [], S = [], K = [], rings = [], next = 0, ph = '', since = 0, shown = '', url = '', frac = 0;
+  const g = cv.getContext('2d'); let W = 0, H = 0, id = 0, last = 0, P = [], S = [], K = [], rings = [], next = 0, ph = '', since = 0, shown = '', url = '', frac = 0, vol = 100;
   const stars = Array.from({ length: 130 }, () => ({ x: R(), y: R(), r: .5 + R() * 1.7, s: R() * 7 })), gold = Array.from({ length: 70 }, () => ({ x: R(), y: R(), r: 1 + R() * 2.6, s: R() * 7, v: .02 + R() * .05 }));
   const size = () => { const z = Math.min(1, 1600 / innerWidth); W = innerWidth; H = innerHeight; cv.width = W * z; cv.height = H * z; g.setTransform(z, 0, 0, z, 0, 0); g.lineCap = 'round'; }; // จอ 4K วาดที่ 1600 พอ ภาพไม่กระตุก
   const spark = (x, y, a, v, col, o = {}) => P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, d: .6, f: 1.25, gr: 70, w: 3.8, col, ...o });
-  function burst(x, y) {
+  const bang = (x) => { const age = performance.now() - since; boom(x / W * 2 - 1, (.6 + R() * .4) * (age < 20000 ? 1 : age < 60000 ? .75 : .5), vol); };
+  function burst(x, y) { bang(x);
     const k = Math.min(W, H) * (.42 + R() * .3), t = R(), a = pickC(), b = pickC();
     if (t < .22) for (let i = 0; i < 64; i++) spark(x, y, i / 64 * 6.283, k * .8, a, { d: .7 }); // วงแหวน
     if (t < .22) for (let i = 0; i < 26; i++) spark(x, y, R() * 6.283, k * .35 * R(), '#FFF1C9', { d: .8 });
@@ -33,6 +34,7 @@ export function eveStage({ close, stop }) {
       const r = u * (ph === 'ten' ? .43 : .29), e = -1.5708; g.globalAlpha = .16; g.strokeStyle = '#FFF'; g.lineWidth = u * .012; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
       const q = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); q.addColorStop(0, '#FFE9A8'); q.addColorStop(.5, '#FFB347'); q.addColorStop(1, '#FF4F6D'); g.globalAlpha = 1; g.strokeStyle = q; g.lineWidth = u * .016; g.beginPath(); g.arc(cx, cy, r, e, e + 6.2832 * frac); g.stroke(); const a = e + 6.2832 * frac; g.fillStyle = '#FFF6DC'; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, u * .015, 0, 7); g.fill();
     }
+    if (still() && ph === 'go' && t > next) { bang(R() * W); next = t + (t - since < 14000 ? 420 : 1500) * (.6 + R() * .8); } // ปิดภาพเคลื่อนไหวไว้ ยังได้ยินพลุ
     if (!still()) {
       if (ph === 'go' && t > next && P.length < 1500) { const age = t - since; S.push({ x: W * (R() < .5 ? .03 + R() * .24 : .73 + R() * .24), y: H, to: H * (.12 + R() * .4), v: H * (.9 + R() * .4) }); next = t + (age < 14000 ? 120 : age < 60000 ? 380 : 1500) * (.6 + R() * .8); }
       S = S.filter((r) => { r.y -= r.v * dt; r.v *= 1 - dt * .5; g.globalAlpha = .9; g.strokeStyle = '#FFE9A8'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(r.x, r.y + 26); g.lineTo(r.x, r.y); g.stroke(); if (r.y < r.to) { burst(r.x, r.y); return false; } return true; });
@@ -48,7 +50,7 @@ export function eveStage({ close, stop }) {
   hint.onclick = () => {}; // แตะที่ไหนก็นับ ตัวหน้าทีวีฟังเอง
   return {
     el, hint(v) { hint.hidden = !v; },
-    show(phase, { at, song, mine, tryout, u }) {
+    show(phase, { at, song, mine, tryout, u, volume }) { vol = volume ?? 100;
       if (phase !== ph) {
         const was = ph; ph = phase; el.hidden = !phase; live.cover = !!phase; document.body.classList.toggle('eve', !!phase); el.dataset.p = phase; shown = '';
         if (!phase) { cancelAnimationFrame(id); removeEventListener('resize', size); P = []; S = []; K = []; rings = []; return; }
@@ -71,10 +73,27 @@ export function eveStage({ close, stop }) {
   };
 }
 
-// เสียงติ๊กสิบวินาทีสุดท้าย สร้างเองในเครื่อง ไม่ใช้ไฟล์
-let ac = null;
-export const warmSound = () => { try { ac ||= new AudioContext(); ac.resume(); } catch {} };
-export function tick(n, vol) {
-  if (!ac || ac.state !== 'running') return; const t = ac.currentTime, o = ac.createOscillator(), e = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(n <= 3 ? 1175 : 784, t); o.frequency.exponentialRampToValueAtTime(n <= 3 ? 880 : 587, t + .12);
-  e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(Math.max(.001, .5 * vol / 100), t + .008); e.gain.exponentialRampToValueAtTime(.0001, t + .32); o.connect(e).connect(ac.destination); o.start(t); o.stop(t + .35);
+// เสียงนับถอยหลังและเสียงพลุ สร้างเองด้วย sound/make.py เที่ยงคืนอยู่วินาทีที่ LEAD ของไฟล์พอดี
+const LEAD = 15; let ac = null, bus = null, song = null, bangs = [], loading = false, src = null, t0 = 0, last = 0;
+export const warmSound = () => { try { ac ||= new AudioContext(); if (ac.state !== 'running') ac.resume().catch(() => {}); load(); } catch {} };
+async function load() {
+  if (loading) return; loading = true; if (!bus) { bus = ac.createDynamicsCompressor(); bus.threshold.value = -8; bus.ratio.value = 8; bus.connect(ac.destination); }
+  const get = async (n) => { const r = await fetch('/assets/sfx/' + n + '.ogg'); if (!r.ok) throw 0; return ac.decodeAudioData(await r.arrayBuffer()); };
+  try { song ||= await get('countdown'); if (!bangs.length) bangs = await Promise.all([1, 2, 3, 4, 5].map((i) => get('boom' + i))); } catch { setTimeout(() => { loading = false; load(); }, 4000); }
 }
+function hushScore(sec) { if (!src) return; const { n, g } = src, t = ac.currentTime; src = null; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + sec); n.stop(t + sec + .05); }
+// เรียกถี่ ๆ l = มิลลิวินาทีที่เหลือ (null = ไม่ได้นับอยู่) เดินตามนาฬิกาเสียงจึงไม่กระตุก เลื่อนเกินหูได้ยินค่อยตั้งใหม่
+export function score(l, vol) {
+  if (!ac || ac.state !== 'running' || !song) return; const p = LEAD - l / 1000, g = .85 * vol / 100;
+  if (l === null || p < 0 || p > song.duration) { hushScore(.4); return; }
+  if (src && Math.abs(ac.currentTime - t0 - p) > .09) hushScore(.06);
+  if (!src) { if (l <= 0) return; const n = ac.createBufferSource(), e = ac.createGain(); n.buffer = song; e.gain.setValueAtTime(p > .3 ? 0 : g, ac.currentTime); e.gain.linearRampToValueAtTime(g, ac.currentTime + .06); n.connect(e).connect(bus); n.start(0, p); t0 = ac.currentTime - p; src = { n, g: e, v: g }; n.onended = () => { if (src?.n === n) src = null; }; }
+  if (src.v !== g) { src.v = g; src.g.gain.setTargetAtTime(g, ac.currentTime, .05); }
+}
+// พลุเบา ๆ ใต้เพลง x = -1 ถึง 1 ซ้ายขวา k = 0 ถึง 1 ความดัง
+export function boom(x, k, vol) {
+  if (!ac || ac.state !== 'running' || !bangs.length) return; const t = ac.currentTime; if (t - last < .13) return; last = t;
+  const n = ac.createBufferSource(), g = ac.createGain(), q = ac.createStereoPanner(); n.buffer = bangs[Math.floor(R() * bangs.length)]; n.playbackRate.value = .85 + R() * .3; g.gain.value = .26 * k * vol / 100; q.pan.value = Math.max(-.7, Math.min(.7, x)); n.connect(g).connect(q).connect(bus); n.start(t + .06 + R() * .1);
+  heard.booms++;
+}
+export const heard = { booms: 0, get at() { return src ? ac.currentTime - t0 : -1; }, get ready() { return !!song && bangs.length === 5; } }; // ให้ชุดทดสอบดู

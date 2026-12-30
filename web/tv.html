@@ -84,7 +84,7 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 <script src="/assets/qrcode.js"></script>
 <script type="module">
 import { doorWay, fixDoor, $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, nye, festOn, sw, ctl, still, toast } from '/assets/app.js';
-import { now as time, eveStage, warmSound, tick as beep } from '/assets/eve.js';
+import { now as time, eveStage, warmSound, score } from '/assets/eve.js';
 const MINI = new URLSearchParams(location.search).get('mini') === '1'; document.body.classList.toggle('mini', MINI);
 live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#scan').after(nye()); $('#idle>div').append(nye(true)); $('#why').before(nye()); } await hostOnly('จอทีวี');
 const id = (MINI ? 'mini-' : '') + Math.random().toString(36).slice(2, 12);
@@ -158,7 +158,7 @@ async function curtain(s) {
 }
 
 // ---- เที่ยงคืนปีใหม่
-let warm = 0, goAt = 0, seen = '', beeped = 0, faded = false;
+let warm = 0, goAt = 0, seen = '', faded = false;
 const eve = MINI ? null : eveStage({ close: () => act(ctl('eveShow', { on: false })), stop: () => act(ctl('eveStop')) }), left = () => (st?.eve?.at || 0) - time();
 function phase() {
   const e = st?.eve; if (MINI || !on || !e?.at || e.show === 'off') return ''; const l = left();
@@ -168,9 +168,9 @@ const loud = () => { const l = left(); return st.eve?.at && !st.eve.off && l > 1
 function goEve() { warm = 0; goAt = performance.now(); hush(); player.unMute(); player.setVolume(st.volume); if (player.getCurrentTime() > 1) player.seekTo(0, true); player.playVideo(); }
 setInterval(() => {
   if (!st) return; const p = phase(); if (p !== seen) { if (p && !seen) { const v = $('#video'); v.style.transition = 'none'; fit(); v.offsetWidth; v.style.transition = ''; } seen = p; fit(); }
-  eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url }); if (!on || !ready) return;
-  const l = left(), n = Math.ceil(l / 1000), f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
-  if (st.eve?.at && l > 0 && n <= 10 && n !== beeped) { beeped = n; beep(n, st.volume); } if (l > 10000) beeped = 0;
+  eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (!on || !ready) return;
+  const l = left(), f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
+  score(st.eve?.at && (st.eve.try || !st.eve.off) && l < 15000 ? l : null, st.volume);
   if (warm === 1 && player.getPlayerState() === 1 && player.getCurrentTime() > .25) { warm = 2; player.pauseVideo(); player.seekTo(0, true); }
   if (warm && l <= 0) goEve();
   if (goAt && st.now?.byId === 'nye' && st.playing) {

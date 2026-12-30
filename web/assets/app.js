@@ -274,9 +274,9 @@ export function lyricRoll(box, at = .5, tap = null) {
 }
 // บอกใต้คิวอาร์ตามจริงว่ามือถือเข้าได้ไหม และต้องทำอะไร คืน [ข้อความสั้น, ข้อความยาว, เข้าไม่ได้]
 export function doorWay(st) {
-  if (st.pub === 'on') return ['ใช้เน็ตไหนก็ได้', 'เน็ตมือถือหรือ Wi-Fi ก็ได้', false];
+  if (st.pub === 'on') return st.pubErr ? ['ลองสแกนก่อน', st.pubErr, false] : ['ใช้เน็ตไหนก็ได้', 'เน็ตมือถือหรือ Wi-Fi ก็ได้', false];
   const shut = st.vpn === 'only' ? ['ปิด VPN ที่คอมก่อน', 'ปิด VPN ที่คอมก่อน แล้วสแกนใหม่'] : st.door ? ['ไฟร์วอลล์กั้นอยู่', 'ไฟร์วอลล์ของ Windows กั้นมือถืออยู่'] : null;
-  if (st.public && st.pub !== 'error') return ['กำลังเปิดลิงก์', 'กำลังเปิดลิงก์ให้เข้าจากเน็ตไหนก็ได้ คิวอาร์จะเปลี่ยนเอง', !!shut];
+  if (st.public && st.pub !== 'error') return ['กำลังเปิดลิงก์', (st.pubErr || 'กำลังเปิดลิงก์ให้เข้าจากเน็ตไหนก็ได้') + ' คิวอาร์จะเปลี่ยนเอง' + (shut ? '' : ' ระหว่างนี้ใช้ Wi-Fi เดียวกันได้'), !!shut];
   if (st.public) return ['ลิงก์ยังไม่ขึ้น', (st.pubErr || 'ยังเปิดลิงก์ไม่ได้') + (shut ? ', ' + shut[1] : ' ระหว่างนี้ใช้ Wi-Fi เดียวกันได้'), !!shut];
   return shut ? [...shut, true] : ['ต่อ Wi-Fi เดียวกัน', 'ต้องต่อ Wi-Fi เดียวกับเครื่องนี้', false];
 }

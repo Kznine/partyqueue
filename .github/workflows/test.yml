@@ -35,6 +35,17 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.t }}", path: "/tmp/*.png", if-no-files-found: ignore }
+  link: # ลิงก์ Cloudflare จริง ขึ้นกับบริการข้างนอก จึงดูผลอย่างเดียว
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go test -count=1 -v -timeout 13m -run TestTunnelReal .
+        env: { KQ_LINK_TEST: "1" }
   windows: # อัปเดตในตัว ส่วนขยาย และตัวช่วยลิงก์ บน Windows จริง
     runs-on: windows-latest
     timeout-minutes: 15

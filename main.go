@@ -154,6 +154,7 @@ type App struct {
 	doorKick chan struct{}
 	lanIn    bool // มีมือถือในบ้านเข้ามาถึงแล้ว
 	pubErr   string
+	pubLog   string
 	seq      int64
 	log      []event
 	wake     chan struct{}
