@@ -781,7 +781,7 @@ func (y *YT) fetchList(raw string, pages int) (list, title string, songs []Song,
 		}
 		title = r.Items[0].Snippet.Title
 	}
-	ids, page := []string{}, ""
+	ids, page, seen := []string{}, "", map[string]bool{}
 	for n := 0; n < pages; n++ {
 		q := url.Values{"part": {"contentDetails"}, "playlistId": {list}, "maxResults": {"50"}}
 		if page != "" {
@@ -795,7 +795,8 @@ func (y *YT) fetchList(raw string, pages int) (list, title string, songs []Song,
 			return "", "", nil, 0, err
 		}
 		for _, i := range r.Items {
-			if vidRe.MatchString(i.ContentDetails.VideoID) {
+			if v := i.ContentDetails.VideoID; vidRe.MatchString(v) && !seen[v] {
+				seen[v] = true
 				ids = append(ids, i.ContentDetails.VideoID)
 			}
 		}

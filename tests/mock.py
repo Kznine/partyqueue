@@ -45,7 +45,6 @@ class H(BaseHTTPRequestHandler):
         if p=='/api/channels': return out({'items':[{'snippet':{'title':'ร้องตามได้เลย'},'contentDetails':{'relatedPlaylists':{'uploads':'UUxx'}}}]})
         if p=='/api/playlists': return out({'items':[{'snippet':{'title':'ปาร์ตี้ของเก่ง'}}] if q['id']=='PLmine' else []})
         if p=='/api/playlistItems' and q['playlistId']=='PLmine': return out({'items':[{'contentDetails':{'videoId':'demoSong%03d'%k}} for k in ([1,2,3,3,7] if N.setdefault('pl',0)==0 else [1,2,3,4])]})
-        if p=='/api/plmore': N['pl']=1;return out({})
         if p=='/api/playlistItems': return out({'items':[{'contentDetails':{'videoId':k}} for k in (list(V)[8:12] if q['playlistId']=='UUxx' else [k for k in V if 'UU'+cid(V[k]['c'])[2:]==q['playlistId']]+[k for k in M if 'UU'+cid(M[k]['c'])[2:]==q['playlistId']][:50])]})
         if p=='/oembed':
             k=q['url'][-11:];return out({'title':V[k]['t'],'author_name':V[k]['c']} if k in V else {},200 if k in V else 404)
@@ -56,6 +55,7 @@ class H(BaseHTTPRequestHandler):
             if 'ทะเล' in s: r=[dict(id=3,trackName='ทะเลข้างบ้าน',artistName='น้ำฝน ริมเล',duration=245,plainLyrics='\n'.join(LY*3),syncedLyrics=None)]
             if 'หมุน' in s: r=[dict(id=4,trackName='หมุนไปกับฉัน',artistName='โซดาซ่า',duration=198,plainLyrics='x',syncedLyrics=LRC)]
             return out(r)
+        if p=='/plmore': N['pl']=1;return out({})
         if p=='/n': return out(N)
         if p.startswith('/gh/repos/Kznine/partyqueue/') and GH['v']: return out({'tag_name':'v'+GH['v'],'assets':[{'name':'PartyQueue.zip','digest':'sha256:'+(GH['bad'] or hashlib.sha256(open('/tmp/rel.zip','rb').read()).hexdigest()),'browser_download_url':'http://127.0.0.1:9900/rel.zip'}]})
         if p=='/rel.zip': return out(open('/tmp/rel.zip','rb').read(),200,'application/zip')
