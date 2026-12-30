@@ -25,7 +25,7 @@ function disc(list, px) {
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, px * .0022); g.stroke();
     g.save(); g.rotate((i + .5) * s); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillStyle = DARK.has(col) ? '#2A1245' : '#fff';
     const t = list[i], room = r * .62; let f = Math.min(r * .125, r * .78 * s * .62); g.font = `600 ${f}px Mitr,Anuphan,sans-serif`; const w = g.measureText(t).width;
-    if (w > room) { f = Math.max(f * room / w, r * .042); g.font = `600 ${f}px Mitr,Anuphan,sans-serif`; } let x = t; while (x.length > 2 && g.measureText(x + '…').width > room * 1.02 && g.measureText(x).width > room) x = x.slice(0, -1); g.fillText(x === t ? t : x + '…', r * .85, f * .06); g.restore();
+    if (w > room) { f = Math.max(f * room / w, r * .036); g.font = `600 ${f}px Mitr,Anuphan,sans-serif`; } let x = t; while (x.length > 2 && g.measureText(x + '…').width > room * 1.02 && g.measureText(x).width > room) x = x.slice(0, -1); g.fillText(x === t ? t : x + '…', r * .85, f * .06); g.restore();
   }
   return c;
 }
