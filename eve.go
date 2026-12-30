@@ -190,6 +190,9 @@ func (a *App) eveControl(do, text string, on bool) error {
 	var song *Song
 	if do == "eveSong" && text != "" {
 		id := videoID(text)
+		if vidRe.MatchString(text) { // เลือกจากรายการ
+			id = text
+		}
 		if id == "" {
 			return fail(400, "ลิงก์นี้ไม่ใช่คลิป YouTube")
 		}

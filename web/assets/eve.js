@@ -11,12 +11,12 @@ export function eveStage({ close, stop }) {
   const g = cv.getContext('2d'); let W = 0, H = 0, id = 0, last = 0, P = [], S = [], K = [], rings = [], next = 0, ph = '', since = 0, shown = '', url = '', frac = 0;
   const stars = Array.from({ length: 130 }, () => ({ x: R(), y: R(), r: .5 + R() * 1.7, s: R() * 7 })), gold = Array.from({ length: 70 }, () => ({ x: R(), y: R(), r: 1 + R() * 2.6, s: R() * 7, v: .02 + R() * .05 }));
   const size = () => { const z = Math.min(1, 1600 / innerWidth); W = innerWidth; H = innerHeight; cv.width = W * z; cv.height = H * z; g.setTransform(z, 0, 0, z, 0, 0); g.lineCap = 'round'; }; // จอ 4K วาดที่ 1600 พอ ภาพไม่กระตุก
-  const spark = (x, y, a, v, col, o = {}) => P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, d: .6, f: 1.25, gr: 70, w: 2.6, col, ...o });
+  const spark = (x, y, a, v, col, o = {}) => P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, d: .6, f: 1.25, gr: 70, w: 3.8, col, ...o });
   function burst(x, y) {
     const k = Math.min(W, H) * (.42 + R() * .3), t = R(), a = pickC(), b = pickC();
     if (t < .22) for (let i = 0; i < 64; i++) spark(x, y, i / 64 * 6.283, k * .8, a, { d: .7 }); // วงแหวน
     if (t < .22) for (let i = 0; i < 26; i++) spark(x, y, R() * 6.283, k * .35 * R(), '#FFF1C9', { d: .8 });
-    else if (t < .45) for (let i = 0; i < 80; i++) spark(x, y, R() * 6.283, k * (.25 + .6 * R()), '#FFC861', { d: .34, f: 1.5, gr: 120, w: 2 }); // ต้นหลิวทอง
+    else if (t < .45) for (let i = 0; i < 80; i++) spark(x, y, R() * 6.283, k * (.25 + .6 * R()), '#FFC861', { d: .34, f: 1.5, gr: 120, w: 2.8 }); // ต้นหลิวทอง
     else for (let i = 0; i < 100; i++) spark(x, y, R() * 6.283, k * Math.sqrt(R()), i % 3 ? a : b, { tw: i % 5 === 0 });
     rings.push({ x, y, r: 0, v: k * 1.1, l: .5, col: '#FFFFFF' });
   }
@@ -34,10 +34,10 @@ export function eveStage({ close, stop }) {
       const q = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r); q.addColorStop(0, '#FFE9A8'); q.addColorStop(.5, '#FFB347'); q.addColorStop(1, '#FF4F6D'); g.globalAlpha = 1; g.strokeStyle = q; g.lineWidth = u * .016; g.beginPath(); g.arc(cx, cy, r, e, e + 6.2832 * frac); g.stroke(); const a = e + 6.2832 * frac; g.fillStyle = '#FFF6DC'; g.beginPath(); g.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, u * .015, 0, 7); g.fill();
     }
     if (!still()) {
-      if (ph === 'go' && t > next && P.length < 1500) { const age = t - since; S.push({ x: W * (R() < .5 ? .03 + R() * .24 : .73 + R() * .24), y: H, to: H * (.12 + R() * .4), v: H * (.9 + R() * .4) }); next = t + (age < 14000 ? 170 : age < 60000 ? 520 : 1500) * (.6 + R() * .8); }
+      if (ph === 'go' && t > next && P.length < 1500) { const age = t - since; S.push({ x: W * (R() < .5 ? .03 + R() * .24 : .73 + R() * .24), y: H, to: H * (.12 + R() * .4), v: H * (.9 + R() * .4) }); next = t + (age < 14000 ? 120 : age < 60000 ? 380 : 1500) * (.6 + R() * .8); }
       S = S.filter((r) => { r.y -= r.v * dt; r.v *= 1 - dt * .5; g.globalAlpha = .9; g.strokeStyle = '#FFE9A8'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(r.x, r.y + 26); g.lineTo(r.x, r.y); g.stroke(); if (r.y < r.to) { burst(r.x, r.y); return false; } return true; });
       rings = rings.filter((r) => { r.r += r.v * dt; r.l -= dt * 1.1; if (r.l <= 0) return false; g.globalAlpha = r.l * .5; g.strokeStyle = r.col; g.lineWidth = 2 + r.l * 8; g.beginPath(); g.arc(r.x, r.y, r.r, 0, 7); g.stroke(); return true; });
-      P = P.filter((p) => { p.l -= dt * p.d; const f = 1 - dt * p.f; p.vx *= f; p.vy = p.vy * f + p.gr * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.l <= 0) return false; g.globalAlpha = Math.min(1, p.l * 1.6) * (p.tw && R() < .5 ? .2 : 1); g.strokeStyle = p.col; g.lineWidth = p.w * (.4 + p.l * .8); g.beginPath(); g.moveTo(p.x - p.vx * .06, p.y - p.vy * .06); g.lineTo(p.x, p.y); g.stroke(); return true; });
+      P = P.filter((p) => { p.l -= dt * p.d; const f = 1 - dt * p.f; p.vx *= f; p.vy = p.vy * f + p.gr * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.l <= 0) return false; g.globalAlpha = Math.min(1, p.l * 1.6) * (p.tw && R() < .5 ? .2 : 1); g.strokeStyle = p.col; g.lineWidth = p.w * (.4 + p.l * .8); g.beginPath(); g.moveTo(p.x - p.vx * .1, p.y - p.vy * .1); g.lineTo(p.x, p.y); g.stroke(); return true; });
       g.globalCompositeOperation = 'source-over';
       K = K.filter((k) => { k.l -= dt; k.vy += (90 - k.vy) * dt * 1.4; k.vx += Math.sin(t / 500 + k.a) * 30 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.va * dt; if (k.y > H + 30 && k.vy > 0 || k.l <= 0) return false; g.globalAlpha = .95; g.fillStyle = k.col; g.save(); g.translate(k.x, k.y); g.rotate(k.a); g.scale(1, Math.cos(k.a * 1.7)); g.fillRect(-k.s / 2, -k.s / 3, k.s, k.s * .66); g.restore(); return true; });
     }
