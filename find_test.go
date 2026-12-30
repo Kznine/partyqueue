@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -202,5 +203,21 @@ func BenchmarkHome(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		y.home("host")
+	}
+}
+
+func TestJennie(t *testing.T) {
+	a, _ := newApp(t.TempDir())
+	y := a.yt
+	for _, q := range []string{"เจนนี่", "jennie", "เจนนี"} {
+		n := 0
+		for _, s := range y.find(q, nil, 24).Songs {
+			if slices.Contains(whoSings(s), "JENNIE") {
+				n++
+			}
+		}
+		if n < 7 {
+			t.Errorf("ค้น %s ได้เพลงของ JENNIE %d เพลง", q, n)
+		}
 	}
 }
