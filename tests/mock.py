@@ -43,6 +43,9 @@ class H(BaseHTTPRequestHandler):
             a=int(q.get('pageToken','P0')[1:]);n=a+int(q['maxResults']);return out({'items':[{'id':{'videoId':k}} for k in l[a:n]],**({'nextPageToken':'P%d'%n} if n<len(l) else {})})
         if p=='/api/videos': return out({'items':[vid(k) for k in (list(V)[2:8] if 'chart' in q else q['id'].split(',')) if k in V or k in R or k in M]})
         if p=='/api/channels': return out({'items':[{'snippet':{'title':'ร้องตามได้เลย'},'contentDetails':{'relatedPlaylists':{'uploads':'UUxx'}}}]})
+        if p=='/api/playlists': return out({'items':[{'snippet':{'title':'ปาร์ตี้ของเก่ง'}}] if q['id']=='PLmine' else []})
+        if p=='/api/playlistItems' and q['playlistId']=='PLmine': return out({'items':[{'contentDetails':{'videoId':'demoSong%03d'%k}} for k in ([1,2,3,3,7] if N.setdefault('pl',0)==0 else [1,2,3,4])]})
+        if p=='/api/plmore': N['pl']=1;return out({})
         if p=='/api/playlistItems': return out({'items':[{'contentDetails':{'videoId':k}} for k in (list(V)[8:12] if q['playlistId']=='UUxx' else [k for k in V if 'UU'+cid(V[k]['c'])[2:]==q['playlistId']]+[k for k in M if 'UU'+cid(M[k]['c'])[2:]==q['playlistId']][:50])]})
         if p=='/oembed':
             k=q['url'][-11:];return out({'title':V[k]['t'],'author_name':V[k]['c']} if k in V else {},200 if k in V else 404)

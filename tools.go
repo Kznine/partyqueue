@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"time"
 )
@@ -63,6 +65,7 @@ type Set struct {
 	Name  string   `json:"name"`
 	Songs []Song   `json:"songs"`
 	Cat   bool     `json:"cat,omitempty"`  // ขึ้นเป็นหมวดให้ทุกคนเห็น รวมถึงมือถือแขก
+	Src   string   `json:"src,omitempty"`  // เพลย์ลิสต์ YouTube ที่ดึงมา
 	Drop  []string `json:"drop,omitempty"` // เพลงของหมวดพร้อมใช้ที่เอาออก
 }
 
@@ -239,11 +242,14 @@ func (a *App) setsGet(c *ctx) (any, error) {
 
 func (a *App) setsDo(c *ctx) (any, error) {
 	var in struct {
-		Do, ID, Name, From, VID string
-		On                      bool
+		Do, ID, Name, From, VID, URL string
+		On                           bool
 	}
 	if err := c.body(&in); err != nil {
 		return nil, err
+	}
+	if in.Do == "import" {
+		return a.importSet(cleanText(in.URL, 500))
 	}
 	var song Song
 	if in.VID != "" && in.Do != "drop" && in.Do != "play" { // ถามรายละเอียดคลิปก่อนล็อก
@@ -405,6 +411,49 @@ func (a *App) setsDo(c *ctx) (any, error) {
 }
 
 const likeID = "like"
+
+// importSet สร้างเพลย์ลิสต์ในคลังจากลิงก์เพลย์ลิสต์ YouTube ลิงก์เดิมจะเติมเฉพาะเพลงใหม่ ไม่สร้างซ้ำ
+func (a *App) importSet(raw string) (any, error) {
+	id, err := playlistID(raw)
+	if err != nil {
+		return nil, err
+	}
+	_, title, songs, all, err := a.yt.fetchList("https://www.youtube.com/playlist?list="+url.QueryEscape(id), 10)
+	if err != nil {
+		return nil, err
+	}
+	l := plain(songs)
+	if len(l) == 0 {
+		return nil, fail(409, "เพลย์ลิสต์นี้ไม่มีคลิปที่เล่นในแอปได้")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	at := slices.IndexFunc(a.cfg.Sets, func(s Set) bool { return s.Src == id })
+	n, old := len(l), at >= 0
+	if old {
+		x := a.cfg.Sets[at]
+		x.Songs, n = slices.Clone(x.Songs), 0
+		for _, s := range l {
+			if len(x.Songs) < 500 && !slices.ContainsFunc(x.Songs, func(o Song) bool { return o.VID == s.VID }) {
+				x.Songs, n = append(x.Songs, s), n+1
+			}
+		}
+		a.cfg.Sets[at] = x
+	} else {
+		if len(a.cfg.Sets) >= 60 {
+			return nil, fail(409, "บันทึกได้ไม่เกิน 60 ชุด")
+		}
+		if title = cleanText(title, 40); title == "" {
+			title = "เพลย์ลิสต์จาก YouTube"
+		}
+		a.cfg.Sets, at = append([]Set{{ID: randHex(4), Name: title, Songs: l[:min(len(l), 500)], Src: id}}, a.cfg.Sets...), 0
+	}
+	if a.cfg.Sets[at].Cat {
+		a.st.CatsRev++
+	}
+	a.changedLocked()
+	return map[string]any{"count": n, "id": a.cfg.Sets[at].ID, "name": a.cfg.Sets[at].Name, "old": old, "lost": all - len(songs)}, nil
+}
 
 func (a *App) setAtLocked(id string) int {
 	for i := range a.cfg.Sets {

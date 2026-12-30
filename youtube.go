@@ -727,16 +727,16 @@ func (y *YT) removeSource(id string) {
 	y.mu.Unlock()
 }
 
-func (y *YT) importSource(raw string) (int, error) {
+// fetchList ดึงเพลงจากลิงก์เพลย์ลิสต์หรือช่อง all คือจำนวนคลิปทั้งหมดก่อนตัดคลิปที่เล่นในแอปไม่ได้
+func (y *YT) fetchList(raw string, pages int) (list, title string, songs []Song, all int, err error) {
 	key := y.key()
 	if key == "" {
-		return 0, fail(409, "ใส่ YouTube API key ก่อนครับ")
+		return "", "", nil, 0, fail(409, "ใส่ YouTube API key ก่อนครับ")
 	}
 	in := raw
 	if !strings.Contains(in, "://") && strings.Contains(in, "youtube.com") {
 		in = "https://" + in
 	}
-	list, title := "", ""
 	if u, err := url.Parse(in); err == nil && u.Host != "" {
 		list = u.Query().Get("list")
 		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
@@ -754,7 +754,7 @@ func (y *YT) importSource(raw string) (int, error) {
 		} else if strings.HasPrefix(in, "@") {
 			q.Set("forHandle", in)
 		} else {
-			return 0, fail(400, "วางลิงก์เพลย์ลิสต์ หรือชื่อช่องแบบ @ชื่อช่อง")
+			return "", "", nil, 0, fail(400, "วางลิงก์เพลย์ลิสต์ หรือชื่อช่องแบบ @ชื่อช่อง")
 		}
 		var r struct {
 			Items []struct {
@@ -763,10 +763,10 @@ func (y *YT) importSource(raw string) (int, error) {
 			}
 		}
 		if err := y.get("/channels", q, key, &r); err != nil {
-			return 0, err
+			return "", "", nil, 0, err
 		}
 		if len(r.Items) == 0 {
-			return 0, fail(404, "ไม่พบช่องนี้")
+			return "", "", nil, 0, fail(404, "ไม่พบช่องนี้")
 		}
 		list, title = r.Items[0].ContentDetails.RelatedPlaylists.Uploads, r.Items[0].Snippet.Title
 	} else {
@@ -774,15 +774,15 @@ func (y *YT) importSource(raw string) (int, error) {
 			Items []struct{ Snippet struct{ Title string } }
 		}
 		if err := y.get("/playlists", url.Values{"part": {"snippet"}, "id": {list}}, key, &r); err != nil {
-			return 0, err
+			return "", "", nil, 0, err
 		}
 		if len(r.Items) == 0 {
-			return 0, fail(404, "ไม่พบเพลย์ลิสต์นี้ หรือเป็นแบบส่วนตัว")
+			return "", "", nil, 0, fail(404, "ไม่พบเพลย์ลิสต์นี้ หรือเป็นแบบส่วนตัว")
 		}
 		title = r.Items[0].Snippet.Title
 	}
 	ids, page := []string{}, ""
-	for n := 0; n < 40; n++ { // สูงสุด 2,000 เพลงต่อแหล่ง
+	for n := 0; n < pages; n++ {
 		q := url.Values{"part": {"contentDetails"}, "playlistId": {list}, "maxResults": {"50"}}
 		if page != "" {
 			q.Set("pageToken", page)
@@ -792,7 +792,7 @@ func (y *YT) importSource(raw string) (int, error) {
 			Items         []struct{ ContentDetails struct{ VideoID string } }
 		}
 		if err := y.get("/playlistItems", q, key, &r); err != nil {
-			return 0, err
+			return "", "", nil, 0, err
 		}
 		for _, i := range r.Items {
 			if vidRe.MatchString(i.ContentDetails.VideoID) {
@@ -803,7 +803,12 @@ func (y *YT) importSource(raw string) (int, error) {
 			break
 		}
 	}
-	songs, err := y.details(ids, key)
+	songs, err = y.details(ids, key)
+	return list, title, songs, len(ids), err
+}
+
+func (y *YT) importSource(raw string) (int, error) {
+	list, title, songs, _, err := y.fetchList(raw, 40) // สูงสุด 2,000 เพลงต่อแหล่ง
 	if err != nil {
 		return 0, err
 	}
@@ -812,6 +817,25 @@ func (y *YT) importSource(raw string) (int, error) {
 	y.saveLocked()
 	y.mu.Unlock()
 	return len(songs), nil
+}
+
+// playlistID อ่านรหัสเพลย์ลิสต์จากลิงก์ YouTube หรือ YouTube Music
+func playlistID(raw string) (string, error) {
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", fail(400, "ไม่พบเพลย์ลิสต์ในลิงก์นี้")
+	}
+	h, id := strings.ToLower(u.Hostname()), u.Query().Get("list")
+	if id == "" || h != "youtu.be" && h != "youtube.com" && !strings.HasSuffix(h, ".youtube.com") {
+		return "", fail(400, "ไม่พบเพลย์ลิสต์ในลิงก์นี้ ลิงก์ต้องมี list= อยู่ด้วย")
+	}
+	if strings.HasPrefix(id, "RD") || id == "WL" || id == "LL" || id == "LM" {
+		return "", fail(409, "มิกซ์อัตโนมัติ ดูภายหลัง และเพลงที่ถูกใจ YouTube ไม่ให้โปรแกรมอื่นดึง เพิ่มทีละคลิปแทน")
+	}
+	return id, nil
 }
 
 // background ต่ออายุข้อมูลที่เก็บไว้ก่อนครบ 30 วัน และลบถ้าต่อไม่ได้

@@ -1201,13 +1201,9 @@ func (a *App) setSettings(c *ctx) (any, error) {
 		time.AfterFunc(600*time.Millisecond, func() { a.restart <- struct{}{} })
 		return nil, nil
 	case "queueList":
-		u, err := url.Parse(in.Value)
-		if err != nil || u.Query().Get("list") == "" {
-			return nil, fail(400, "ไม่พบเพลย์ลิสต์ในลิงก์นี้")
-		}
-		id := u.Query().Get("list")
-		if strings.HasPrefix(id, "RD") || id == "WL" || id == "LL" {
-			return nil, fail(409, "มิกซ์อัตโนมัติ ดูภายหลัง และเพลงที่ถูกใจ YouTube ไม่ให้โปรแกรมอื่นดึง เพิ่มทีละคลิปแทน")
+		id, err := playlistID(in.Value)
+		if err != nil {
+			return nil, err
 		}
 		if _, err := a.yt.importSource("https://www.youtube.com/playlist?list=" + url.QueryEscape(id)); err != nil {
 			return nil, err
