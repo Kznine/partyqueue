@@ -1,7 +1,7 @@
 // หน้านับถอยหลังปีใหม่เต็มจอบนทีวี ทุกอย่างวาดอยู่หลังวิดีโอ ไม่ทับตัวเล่น
-import { h, still, live, qr } from '/assets/app.js';
+import { h, still, live, qr, now } from '/assets/app.js';
+export { now };
 
-export const now = () => Date.now() + (['localhost', '127.0.0.1'].includes(location.hostname) ? live.st?.eve?.clock || 0 : 0); // มือถือตั้งเวลาเองอยู่แล้ว แก้เฉพาะคอมเครื่องหลัก
 const C = ['#FFD166', '#FF4F6D', '#FFF1C9', '#4FE0CF', '#FF9F45', '#C08BFF', '#7CC4FF'], pickC = () => C[Math.floor(Math.random() * C.length)], R = Math.random, two = (v) => String(v).padStart(2, '0');
 
 export function eveStage({ close, stop }) {

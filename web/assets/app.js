@@ -56,7 +56,8 @@ export const act = (p) => p.catch((e) => { toast(e.message, 4500); });
 // ข้อมูลสดจากเครื่องหลัก
 export const live = { st: null, tick: { key: '', pos: 0, live: false }, at: 0 };
 // ---- ธีมปีใหม่: สีทองแดง พลุ ไฟประดับ และนับถอยหลัง เปิดเองช่วง 20 ธ.ค. ถึง 5 ม.ค. เว้นแต่ตั้งไว้เอง
-export const season = (d = new Date()) => d.getMonth() === 11 && d.getDate() >= 20 || d.getMonth() === 0 && d.getDate() <= 5;
+export const now = () => Date.now() + (['localhost', '127.0.0.1'].includes(location.hostname) ? live.st?.eve?.clock || 0 : 0); // มือถือตั้งเวลาเองอยู่แล้ว แก้เฉพาะคอมเครื่องหลัก
+export const season = (d = new Date(now())) => d.getMonth() === 11 && d.getDate() >= 20 || d.getMonth() === 0 && d.getDate() <= 5;
 export const festOn = () => !live.plain && (live.st?.fest === 'on' || live.st?.fest !== 'off' && !!live.st && season());
 let festT = 0, sky = null; const boxes = new Set();
 export function festive() {
@@ -66,10 +67,10 @@ export function festive() {
 // กล่องนับถอยหลัง วางได้หลายที่ พอถึงเที่ยงคืนเปลี่ยนเป็นคำอวยพร
 export function nye(big) { const b = h('div', { class: 'nye panel' + (big ? ' big' : ''), hidden: true, role: 'timer', 'aria-live': 'off' }, h('p'), h('b', { class: 'd' })); boxes.add(b); count(); return b; }
 function count() {
-  const n = new Date(), on = festOn() && season(n), greet = n.getMonth() === 0, y = n.getFullYear() + (greet ? 543 : 544), s = Math.ceil((new Date(n.getFullYear() + 1, 0, 1) - n) / 1000), two = (v) => String(v).padStart(2, '0');
-  const now = greet && n.getDate() === 1 && n.getHours() === 0 && n.getMinutes() < 2; sky?.party(on && now);
+  const n = new Date(now()), on = festOn() && season(n), greet = n.getMonth() === 0, y = n.getFullYear() + (greet ? 543 : 544), s = Math.ceil((new Date(n.getFullYear() + 1, 0, 1) - n) / 1000), two = (v) => String(v).padStart(2, '0');
+  const fresh = greet && n.getDate() === 1 && n.getHours() === 0 && n.getMinutes() < 2; sky?.party(on && fresh);
   for (const b of boxes) {
-    b.hidden = !on; if (!on) continue; const [p, t] = b.children, d = Math.floor(s / 86400), ten = !greet && s <= 10; b.classList.toggle('ten', ten); b.classList.toggle('now', now);
+    b.hidden = !on; if (!on) continue; const [p, t] = b.children, d = Math.floor(s / 86400), ten = !greet && s <= 10; b.classList.toggle('ten', ten); b.classList.toggle('now', fresh);
     const a = greet ? 'สวัสดีปีใหม่' : ten ? 'พร้อมกัน' : 'นับถอยหลังสู่ปี ' + y, v = greet ? String(y) : ten ? String(s) : (d ? d + ' วัน ' : '') + [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].map(two).join(':');
     if (p.textContent !== a) p.textContent = a; if (t.textContent !== v) { t.textContent = v; if (ten && !still()) t.animate([{ transform: 'scale(1.5)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' }); }
   }
