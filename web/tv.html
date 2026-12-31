@@ -126,10 +126,18 @@ const loadYT = (n = 0) => { const tag = h('script', { src: 'https://www.youtube.
 const still0 = h('img', { alt: '' }); let wk = null; if (WATCH) { ready = true; player = { getCurrentTime: position, getPlayerState: () => st?.playing ? 1 : 2 }; $('#screen').replaceChildren(still0, h('p', {}, 'วิดีโอเล่นบนทีวี')); }
 $('#open').onclick = (e) => { e.preventDefault(); api('/api/open', { page: 'control' }).catch(() => { if (!window.open('/control', 'kq-control', 'popup,width=1280,height=860')) location.href = '/control'; }); };
 const want = () => !st?.now ? '' : !st.vocalOn && st.alts[st.alt] ? st.alts[st.alt] : st.now.vid;
+// สร้างตัวเล่น host แบบ nocookie เป็นโหมดของ YouTube เองที่ไม่ใช้บัญชีในเบราว์เซอร์ เผื่อบัญชีหรือส่วนขยายทำให้โหลดช้า
+let host = '';
+function build(ok) {
+  host = st?.host || ''; ready = false; player = new YT.Player('yt', { width: '100%', height: '100%', ...(host ? { host: 'https://www.youtube-nocookie.com' } : {}), playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { ready = true; ok?.(); }, onStateChange: change, onError: broke } });
+}
+function rebuild() { // เปลี่ยนตัวเล่นกลางเพลง เล่นต่อจากจุดเดิม
+  resume = Math.max(held, player.getCurrentTime?.() || 0); try { player.destroy(); } catch {} $('#screen').replaceChildren(h('div', { id: 'yt' })); key = vid = cc = ''; build(() => { cap(); draw(); });
+}
 $('#begin').onclick = async () => {
   if (WATCH) return;
   if (!MINI && !document.fullscreenElement) full(); $('#begin').disabled = true; warmSound(); aud.load();
-  const made = apiReady.then(() => player ? 0 : new Promise((ok) => { player = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { ready = true; ok(); }, onStateChange: change, onError: broke } }); })); // เน็ตช้ามากก็เริ่มงานได้เลย ตัวเล่นตามมาทีหลัง
+  const made = apiReady.then(() => player ? 0 : new Promise((ok) => { build(ok); })); // เน็ตช้ามากก็เริ่มงานได้เลย ตัวเล่นตามมาทีหลัง
   await Promise.race([made, new Promise((r) => setTimeout(r, 7000))]); if (!ready) made.then(() => { if (on) draw(); });
   while (!st) await new Promise((r) => setTimeout(r, 100)); // เริ่มก่อนรู้ว่าเพลงถึงไหน จะเล่นใหม่ตั้งแต่ต้น
   $('#begin').disabled = false; took = performance.now(); setTimeout(draw, 1600); on = true; key = vid = ''; resume = live.tick.key === st?.now?.key ? live.tick.pos : 0;
@@ -230,12 +238,12 @@ const roll = lyricRoll($('#lines')), tidy = smoothClock(); let lastUrl = '', cla
 const shown0 = () => { const n = st.now, t = st.net; if (!n || !t) return n; return t.kind === 'slow' || t.kind === 'ask' ? { ...n, channel: 'เน็ตช้า กำลังโหลดต่อจากจุดเดิม' } : { ...n, title: t.song, channel: n.byId === 'nye' ? '' : 'เน็ตช้า เพลงในคิวรออยู่', by: 'เพลงสำรองในเครื่อง', byId: 'auto', dur: 0, spare: true }; };
 // ตัวเลขที่บอกว่ากระตุกเพราะเน็ต (โหลดล่วงหน้าเหลือน้อย) หรือเพราะเครื่อง (โหลดไว้พอแต่ภาพต่อวินาทีต่ำ)
 function health() {
-  const n = performance.now(); let q = '', ahead = -1; if (ready && !spare) try { q = player.getPlaybackQuality?.() || ''; const d = player.getDuration?.() || 0; if (d) ahead = Math.max(0, (player.getVideoLoadedFraction?.() || 0) * d - player.getCurrentTime()); } catch {}
+  const n = performance.now(); let q = '', ahead = -1; if (ready && !spare) try { q = player.getPlaybackQuality?.() || ''; const d = player.getDuration?.() || 0; if (d && player.getVideoLoadedFraction) ahead = Math.max(0, (player.getVideoLoadedFraction?.() || 0) * d - player.getCurrentTime()); } catch {}
   return { q, ahead, fps: Math.round(fps), hits: hits.filter((t) => n - t < 300000).length, lite: lite() };
 }
 let fN = 0, fT = performance.now(), low = 0;
 setInterval(() => { const n = performance.now(), v = fN * 1000 / (n - fT); fN = 0; fT = n; if (document.hidden || WATCH || MINI) { low = 0; return; } fps = v; low = v < 28 ? low + 1 : 0; if (low === 4 && on && !ease && st?.lite !== 'off' && !phase()) { ease = true; draw(); } }, 2000);
-let lastPos = -1, froze = 0;
+let lastPos = -1, froze = 0, moved = 0;
 function fresh() { slow = calm = held = 0; dead = false; }
 async function probe() { if (probing) return probing; probing = (async () => { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000), r = await fetch('/api/net', { signal: c.signal }); clearTimeout(t); netOK = !!(await r.json()).ok; } catch { netOK = false; } probed = performance.now(); probing = null; return netOK; })(); return probing; }
 const note = (kind, song = '') => report('net', { kind, song });
@@ -258,6 +266,7 @@ aud.onerror = () => { if (spare?.told && aud.getAttribute('src')) { spare = null
 setInterval(() => {
   if (!on || WATCH || !st?.now || busy) return; const old = performance.now() - probed;
   if (warm) { if (warm === 1 && old > 4000) probe(); if (warm === 1 && dead && netOK) { dead = false; key = ''; sync(); } return; } if (spare) return; if (!st.playing) { calm = 0; return; }
+  if (dead && ready && player.getPlayerState() === 1) { const p = player.getCurrentTime(); if (p > lastPos && lastPos >= 0 && ++moved > 3) dead = false; lastPos = p; } else moved = 0; // แจ้งผิดพลาดแต่ยังเล่นได้ ไม่ต้องโหลดใหม่
   const nye = st.now.byId === 'nye'; if (!nye) tuneBad = false; const s = ready ? player.getPlayerState() : -9; if (nye && st.eve?.arm) return;
   if (s === 1 && !dead) { if (++calm >= 3) { slow = held = 0; netOK = null; if (st.net?.kind === 'slow') note(''); } return; } calm = 0;
   const idle = s === -1 || s === 5 || s === -9; if (s === 0 || s === 2 && !dead) return; if ((slow >= 2 || idle) && old > 5000) probe(); // โฆษณาก็ขึ้นสถานะ -1 จึงนับว่าช้าเมื่อเน็ตหลุดจริงเท่านั้น
@@ -279,6 +288,7 @@ function draw() {
   if (now) { $('#title').textContent = now.title; $('#artist').textContent = now.channel; $('#singer').replaceChildren(face(now.by, now.byId, 38), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.byId === 'nye' ? now.by : `${now.by} กำลังร้อง`); $('#time').lastElementChild.textContent = now.dur ? clock(now.dur) : ''; }
   fit(); const k = (st.now?.key || '') + st.lyricsRev + want(); if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; shown = -1; $('#plain').hidden = l.status !== 'plain'; $('#lines').hidden = l.status !== 'ok'; draw(); roll.set(lc); }); }
   $('#stage').classList.toggle('spare', !!now?.spare); if (st.spareRev !== sparesRev && !WATCH) { sparesRev = st.spareRev; api('/api/spare').then((j) => { spares = j; }).catch(() => { sparesRev = -1; }); }
+  if (!WATCH && on && ready && !warm && !busy && !st.eve?.arm && !st.eve?.live && (st.host || '') !== host) { rebuild(); return; }
   if (!WATCH && on && !spare && st.net?.kind === 'ask') goSpare('spare'); if (spare && st.net?.kind === spare.kind) spare.seen = true; if (spare?.seen && !st.net && spare.kind === 'spare') { endSpare(); again(); }
   sync();
 }

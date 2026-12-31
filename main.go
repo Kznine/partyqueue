@@ -93,6 +93,7 @@ type State struct {
 	Eve       Eve      `json:"eve"`
 	Wheel     *Wheel   `json:"wheel,omitempty"`
 	Saver     string   `json:"saver"` // ย่อวิดีโอให้ใช้เน็ตน้อย: on, off หรือว่าง = เปิดเองเมื่อเน็ตช้า
+	Host      string   `json:"host"`  // ตัวเล่น: ว่าง = ปกติ, plain = ไม่ใช้บัญชีในเบราว์เซอร์
 	Lite      string   `json:"lite"`  // ลดเอฟเฟกต์บนจอทีวี: on, off หรือว่าง = เปิดเองเมื่อเครื่องวาดไม่ทัน
 	Slow      bool     `json:"slow"`  // พบว่าเน็ตช้าตั้งแต่เปิดโปรแกรมรอบนี้
 	Net       *NetNote `json:"net,omitempty"`
@@ -1080,6 +1081,8 @@ func (a *App) control(c *ctx) (any, error) {
 		a.st.Face = in.Text
 	case "saver":
 		a.st.Saver = map[bool]string{true: "on", false: "off"}[in.On]
+	case "host":
+		a.st.Host = map[bool]string{true: "plain"}[in.On]
 	case "lite":
 		a.st.Lite = map[bool]string{true: "on", false: "off"}[in.On]
 	case "spare": // เล่นเพลงสำรองเลย หรือกลับไปเพลงในคิว จอทีวีเป็นคนทำ
