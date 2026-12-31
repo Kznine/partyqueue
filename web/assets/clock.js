@@ -12,7 +12,7 @@ export function clockStage({ close, bins }) {
     const b = live ? bins() : null; let any = 0; if (b) for (let i = 1; i < 200; i++) any = Math.max(any, b[i]); if (any > 24) quiet = t; real = !!b && t - quiet < 4000;
     return (i) => {
       const d = Math.abs(i - (N - 1) / 2) / (N / 2); if (!live) return 0; if (real) { const k = Math.floor(1 + Math.pow(d, 1.7) * 210); return Math.min(1, Math.pow((b[k] + b[k + 1]) / 510, 1.5) * (1 + d * .9)); }
-      const s = t / 1000, beat = Math.pow(Math.max(0, Math.sin(s * 6.283 * (.95 + seed * .25))), 6), w = .5 + .5 * Math.sin(i * .9 + s * 2.1 + seed * 9) * Math.sin(i * .37 - s * 3.3), v = .5 + .5 * Math.sin(i * 2.3 + s * 5.2 + seed * 5); return (.16 + .5 * w * v + .3 * beat * (1 - d)) * (1 - d * .55);
+      const s = t / 1000, beat = Math.pow(Math.max(0, Math.sin(s * 6.283 * (.95 + seed * .25))), 6), w = .5 + .5 * Math.sin(i * .9 + s * 2.1 + seed * 9) * Math.sin(i * .37 - s * 3.3), v = .5 + .5 * Math.sin(i * 2.3 + s * 5.2 + seed * 5); return Math.min(1, (.2 + .75 * w * v + .42 * beat * (1 - d)) * (1 - d * .5));
     };
   }
   function draw(t) {

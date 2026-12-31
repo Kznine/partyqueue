@@ -36,6 +36,7 @@ try:
     n=len(tv.evaluate('__log'));P(c,'/api/ctl',{'do':'next'});tv.wait_for_timeout(4500);ok('ข้ามเพลงแล้วชื่อเปลี่ยน',tv.inner_text('#cks h1')==ST(tv)['now']['title']!=x[2] and tv.evaluate('__p.s')==1 and len(tv.evaluate('__log'))==n+1)
     P(c,'/api/ctl',{'do':'say','text':'อาหารมาแล้ว'});tv.wait_for_timeout(500);ok('ข้อความยังขึ้นทับหน้าได้',tv.is_visible('#say'))
     # ---- ขนาดจอต่าง ๆ
+    tv.evaluate('document.exitFullscreen().catch(()=>{})');tv.wait_for_timeout(600)
     for w,h2 in [(1920,1080),(1366,768),(1280,720),(1024,768)]: tv.set_viewport_size({'width':w,'height':h2});tv.wait_for_timeout(600);x=tv.evaluate(LAY)+tv.evaluate(OVER);ok(f'จอ {w}x{h2} {x}',x=='');shot(tv,f'{w}')
     tv.set_viewport_size({'width':1600,'height':900})
     # ---- วงล้อและเที่ยงคืนมาก่อนนาฬิกา แล้วกลับเอง
