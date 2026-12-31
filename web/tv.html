@@ -194,7 +194,7 @@ setInterval(() => {
   if (warm && l <= 0) goEve();
   if (goAt && st.now?.byId === 'nye' && st.playing) {
     const w = performance.now() - goAt, s = player.getPlayerState(); if (s === 1 && player.getCurrentTime() > .3 && !player.isMuted?.()) { goAt = 0; eve?.hint(false); return; }
-    const can = navigator.userActivation?.hasBeenActive ?? true; if (w > (netOK === false ? 900 : 3500) && s !== 1 && (s === 3 || dead || netOK === false) && can && !tuneBad) { goSpare('tune'); return; } if (w > 2500 && !can) eve?.hint(true); else if (s === 3 && w > 12000 || w > 40000) { goAt = 0; report('error', { code: -1 }); } // โหลดไม่ขึ้น ให้เครื่องหลักเปลี่ยนคลิป
+    const can = navigator.userActivation?.hasBeenActive ?? true; if (w > (netOK === false ? 150 : 3500) && s !== 1 && (s === 3 || dead || netOK === false) && can && !tuneBad) { goSpare('tune'); return; } if (w > 2500 && !can) eve?.hint(true); else if (s === 3 && w > 12000 || w > 40000) { goAt = 0; report('error', { code: -1 }); } // โหลดไม่ขึ้น ให้เครื่องหลักเปลี่ยนคลิป
   }
 }, 40);
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (WATCH) return; if (on) warmSound(); if (spare && aud.paused && st?.playing) aud.play().catch(() => {}); if (goAt && ready && !warm) { player.unMute(); player.playVideo(); } });
@@ -317,7 +317,7 @@ connect({
   say({ text }) { if (!on) return; const e = $('#say'); e.textContent = text; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 6000); }
 });
 if (MINI) addEventListener('pagehide', () => { try { if (on) sessionStorage.setItem('kq-go', '1'); } catch {} }); // YouTube โหลดหน้าใหม่ทั้งหน้าแล้วเล่นต่อที่เดิม
-window.kqBegin = () => { if (!on) $('#begin').click(); }; window.kqOn = () => on; window.kqPoke = () => { if (on && ready && !warm && st?.playing && ![1, 3].includes(player.getPlayerState())) player.playVideo(); };
+window.kqBegin = () => { if (!on) $('#begin').click(); }; window.kqOn = () => on; window.kqPoke = () => { if (on && ready && !warm && !spare && st?.playing && ![1, 3].includes(player.getPlayerState())) player.playVideo(); };
 try { if (!WATCH && sessionStorage.getItem('kq-go')) { sessionStorage.removeItem('kq-go'); $('#begin').click(); } } catch {}
 </script>
 </body>
