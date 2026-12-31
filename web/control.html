@@ -129,6 +129,9 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 #wz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;align-items:start}#wleft{display:grid;gap:12px;justify-items:center;text-align:center}#wleft .seg{width:100%;max-width:420px}#wbox{width:min(100%,460px,58vh);border-radius:50%;padding:4px}#wres{min-height:1.4em;font-size:clamp(24px,2.6vw,38px);line-height:1.35;overflow-wrap:anywhere}
 #wgo{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:460px}#wgo .go{grid-column:1/-1;min-height:60px;font-size:18px}#wright .head{margin:0}#wright textarea{min-height:54px;height:54px;resize:none}#wright .panel{gap:14px}
 .tags{display:flex;flex-wrap:wrap;gap:8px}.tag{display:inline-flex;border-radius:22px;background:var(--row);max-width:100%}.tag button{min-height:44px;padding:0 16px;font-weight:600;display:inline-flex;align-items:center;gap:8px;text-align:start}.tag .del{padding:0 14px 0 4px;color:var(--sub)}.tag.off{opacity:.6}.tag.off button:first-child{text-decoration:line-through}.tag.out button:first-child::after{content:"ออกแล้ว";font-weight:400;font-size:13px;color:var(--sub)}
+.mon{position:relative;border-radius:18px;overflow:hidden;background:#0B0716}.mbox{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}.mon iframe{position:absolute;left:50%;top:50%;border:0;transform-origin:center;pointer-events:none;background:#120833;max-width:none}.mst{padding:8px 14px;font-size:15px;color:#fff;display:flex;align-items:center;gap:8px;text-align:start}.mst::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#C9B8E6}.mon[data-k=ok] .mst::before{background:#3DDC97}.mon[data-k=bad] .mst::before{background:#FFB020}
+#monbig{width:min(1180px,96vw,calc((92vh - 170px)*16/9));max-width:none}#monbig .head{margin:0}
+#pvo>.mon{display:none}#pvo #monup{display:none}#pvo.see{display:block;padding:0}#pvo.see>.mon{display:block;position:absolute;inset:0;border-radius:0}#pvo.see .mbox{height:100%;aspect-ratio:auto}#pvo.see .mst{position:absolute;left:8px;bottom:8px;padding:4px 10px;border-radius:12px;background:rgba(12,2,34,.78);font-size:13px;max-width:calc(100% - 16px)}#pvo.see>p{display:none}#pvo.see>.go{position:absolute;right:8px;top:8px;min-height:36px;padding:0 14px;font-size:14px}#pvo.see #monup{display:grid;position:absolute;left:8px;top:8px;width:36px;height:36px;background:rgba(12,2,34,.78)}#pvo[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -165,9 +168,11 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 <dialog id="pick"><form method="dialog"><h2>ใส่หมวดหรือเพลย์ลิสต์</h2><div id="pickl" class="set scroll" style="max-height:46vh"></div><button class="btn" value="no">ปิด</button></form></dialog>
 <dialog id="evs"><form method="dialog"><h2>เพลงตอนเที่ยงคืน</h2><div id="evl" class="set scroll" style="max-height:46vh"></div><button class="btn" value="no">ปิด</button></form></dialog>
 <div id="pv" hidden><iframe title="วิดีโอที่กำลังเล่น" allow="autoplay; fullscreen; microphone; encrypted-media"></iframe><div id="pvo"><p></p><button class="btn go">เล่นที่นี่</button></div></div>
+<dialog id="monbig" aria-label="จอทีวีตอนนี้"><form method="dialog"><div class="head"><h2>จอทีวีตอนนี้</h2><button class="btn sm">ปิด</button></div><div id="monhold"></div><button type="button" class="btn go" id="monopen">เปิดจอทีวี</button></form></dialog>
 <dialog id="help"><form method="dialog"><h2>ปุ่มลัด</h2><div class="keys"><kbd>Space</kbd><span>เล่นหรือหยุด</span><kbd>N</kbd><span>เพลงต่อไป</span><kbd>← →</kbd><span>ถอยหรือข้าม 10 วินาที</span><kbd>↑ ↓</kbd><span>เสียงดังหรือเบา</span><kbd>/</kbd><span>ไปช่องค้นหา</span><kbd>V</kbd><span>เปิดหรือปิดเสียงนักร้อง</span><kbd>L</kbd><span>เปิดหรือปิดเนื้อร้องบนทีวี</span><kbd>Ctrl Z</kbd><span>เลิกทำในคิว</span></div><button class="btn go">เข้าใจแล้ว</button></form></dialog>
 <script src="/assets/qrcode.js"></script>
 <script type="module">
+import { monitor } from '/assets/monitor.js';
 import { wheelView, kindIcon, KIND as WK } from '/assets/wheel.js';
 import { fixDoor, $, h, icon, api, act, live, connect, position, clock, ownMode, backdrop, tint, queueList, searchView, ready, cats, upRow, loadLyrics, lyricRoll, lyricClock, smoothClock, qr, hostOnly, face, sw, ctl, cover, pic, toast, still, nye, festOn, saved, saveHome, timed, tapLine, season } from '/assets/app.js';
 const PANEL = new URLSearchParams(location.search).get('panel') === '1', DOCK = PANEL && new URLSearchParams(location.search).get('dock') === '1', bg = backdrop(), mode = ownMode(), FULL = DOCK || new URLSearchParams(location.search).get('app') === '1', slim = FULL ? { matches: false } : matchMedia('(max-width:1180px)');
@@ -336,7 +341,12 @@ const wheelPage = (() => {
   }
   return { open() { if (!built) build(); load(); sync(); }, sync, view: v };
 })();
-if (!FULL) $('#v-ppl>h2').after(h('button', { class: 'btn go', id: 'towheel', style: 'margin-bottom:16px', onclick: () => go('wheel') }, icon('wheel', 22), 'เปิดวงล้อปาร์ตี้'));
+// ---- ช่องดูจอทีวี: ช่องเล็กในแอปอยู่ตรงวิดีโอ กดขยายหรือเปิดจากหน้าคนในงานได้
+const monB = monitor(), monS = monitor(), bigMon = () => { $('#monbig').showModal(); monDraw(); };
+function monDraw() { const tv = bigTV(), open = $('#monbig').open; monB.el.hidden = !tv; $('#monopen').hidden = tv; monB.run(open && tv && !document.hidden); monS.run(FULL && tv && !open && !document.hidden); }
+$('#monhold').append(monB.el); $('#monopen').onclick = () => { $('#monbig').close(); act(openTV()); }; $('#monbig').addEventListener('close', monDraw); document.addEventListener('visibilitychange', () => st && monDraw());
+$('#v-ppl>h2').after(h('button', { class: 'btn', id: 'tomon', style: 'margin:0 8px 16px 0', onclick: bigMon }, icon('tv', 22), 'ดูจอทีวี'));
+if (!FULL) $('#v-ppl>h2').after(h('button', { class: 'btn go', id: 'towheel', style: 'margin:0 8px 16px 0', onclick: () => go('wheel') }, icon('wheel', 22), 'เปิดวงล้อปาร์ตี้'));
 const eves = [eveCard()]; $('#pub').parentElement.prepend(eves[0]); if (FULL) eves.push(eveCard());
 $('#sayf').onsubmit = (e) => { e.preventDefault(); if ($('#saytext').value.trim()) act(ctl('say', { text: $('#saytext').value }).then(() => { $('#saytext').value = ''; toast('ส่งขึ้นจอแล้ว'); })); };
 // คอมต่อหลายเครือข่าย เลือกเองได้ว่าคิวอาร์ใช้อันไหน
@@ -487,10 +497,11 @@ const app = FULL ? (() => {
     requestAnimationFrame(place);
   }
   function over() {
-    const on = local(), o = $('#pvo'); o.hidden = on; if (on) return;
-    $('p', o).textContent = !st?.now ? 'เพิ่มเพลงแล้วเล่นที่นี่ได้เลย' : free() ? (dead && !st.tv.startsWith('mini-') ? 'จอทีวีไม่ตอบ' : 'พร้อมเล่น') : 'กำลังเล่นบนจอทีวี'; $('button', o).hidden = !st?.now;
+    const on = local(), o = $('#pvo'); o.hidden = on; o.classList.toggle('see', bigTV()); if (on) return;
+    $('#pvo>p').textContent = !st?.now ? 'เพิ่มเพลงแล้วเล่นที่นี่ได้เลย' : free() ? (dead && !st.tv.startsWith('mini-') ? 'จอทีวีไม่ตอบ' : 'พร้อมเล่น') : 'กำลังเล่นบนจอทีวี'; $('#pvo>.go').hidden = !st?.now;
   }
-  $('#pvo button').onclick = () => { begin(); act(ctl('play', { on: true })); };
+  $('#pvo').prepend(monS.el); $('#pvo').append(h('button', { class: 'ic', id: 'monup', 'aria-label': 'ขยายจอทีวี', title: 'ขยายจอทีวี', onclick: bigMon }, icon('full', 19)));
+  $('#pvo>.go').onclick = () => { begin(); act(ctl('play', { on: true })); };
   const tv = () => act(api('/api/open', { page: 'tv' }).then(() => toast('กด "เริ่มปาร์ตี้" บนจอทีวี เสียงจะย้ายไปที่นั่น', 6000)));
   $('#right').prepend(h('button', { class: 'tg', onclick: tv }, icon('tv', 23), 'จอทีวี'));
   const solo = () => h('button', { class: 'btn sm', onclick: () => act(api('/api/open', { page: 'panel' }).then(() => toast('เปิดหน้าควบคุมอีกหน้าต่างแล้ว'))) }, icon('wide', 19), 'หน้าควบคุมแยกหน้าต่าง');
@@ -540,7 +551,7 @@ addEventListener('keydown', (e) => {
   else if (!range && st.now && (c === 'ArrowLeft' || c === 'ArrowRight')) hit(() => act(ctl('seek', { value: Math.max(0, position() + (c === 'ArrowLeft' ? -10 : 10)) }))); else if (!range && (c === 'ArrowUp' || c === 'ArrowDown') && e.target === document.body) hit(() => { vol.value = +vol.value + (c === 'ArrowUp' ? 5 : -5); setVol(); });
 });
 function draw() {
-  pub(); player(); queue(); tmDraw(); if (FULL) app.draw(); locks.forEach((s) => s.draw()); eves.forEach((e) => e.draw()); wheelPage.sync(); search.sync(st); tint(bg, st.now?.vid); $('#newv').hidden = !st.newVer; $('#newv p').textContent = `มีรุ่นใหม่ ${st.newVer}`;
+  pub(); player(); queue(); tmDraw(); if (FULL) app.draw(); locks.forEach((s) => s.draw()); eves.forEach((e) => e.draw()); wheelPage.sync(); monDraw(); search.sync(st); tint(bg, st.now?.vid); $('#newv').hidden = !st.newVer; $('#newv p').textContent = `มีรุ่นใหม่ ${st.newVer}`;
   const k = (st.now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { const song = lyKey.slice(0, 12) !== k.slice(0, 12); lyKey = k; loadLyrics().then((l) => { if (k === lyKey) { ly = l; lyrics(); tmDraw(); if (FULL) app.lyrics(); } }); if (song && view === 'hist') shelves(); }
 }
 connect({ state(s) { st = s; draw(); }, toast({ text }) { toast(text); } }); let was = ''; try { was = FULL ? sessionStorage.getItem('kq-view') || '' : ''; } catch {} go(FULL ? (was && was !== 'list' ? was : 'home') : PANEL ? 'q' : 'find'); if (FULL) { shelves(); app.start(); }

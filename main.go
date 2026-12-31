@@ -157,6 +157,7 @@ type App struct {
 	lanIn    bool // มีมือถือในบ้านเข้ามาถึงแล้ว
 	pubErr   string
 	pubLog   string
+	look     tvLook
 	seq      int64
 	log      []event
 	wake     chan struct{}
@@ -711,7 +712,7 @@ func (a *App) routes() http.Handler {
 				a.cfg.ExtSeen = time.Now()
 				a.mu.Unlock()
 			}
-			if name == "tv.html" && r.URL.Query().Get("mini") == "1" && remoteLoopback(r) && localName(r) { // ตัวเล่นในหน้าต่างแอป
+			if name == "tv.html" && (r.URL.Query().Get("mini") == "1" || r.URL.Query().Get("watch") == "1") && remoteLoopback(r) && localName(r) { // ตัวเล่นในหน้าต่างแอป
 				w.Header().Del("X-Frame-Options")
 				w.Header().Set("Content-Security-Policy", "frame-ancestors 'self' "+extOrigin+" https://www.youtube.com")
 			}
@@ -956,6 +957,7 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("/api/ext/open", a.api(hostOnly, "POST", a.openExt))
 	m.HandleFunc("/api/ext/hello", a.api(hostOnly, "POST", a.extHello))
 	m.HandleFunc("/api/open", a.api(hostOnly, "POST", a.openWindow))
+	m.HandleFunc("GET /api/tv/look", a.api(hostOnly, "GET", a.tvSee))
 	m.HandleFunc("/api/tv", a.api(hostOnly, "POST", a.tvReport))
 	m.HandleFunc("/api/lyrics", a.api(anyone, "GET", func(c *ctx) (any, error) { return a.yt.lyricsView(), nil }))
 	m.HandleFunc("GET /api/lyrics/prep", a.api(hostOnly, "GET", a.yt.prepLyrics))
@@ -1120,6 +1122,23 @@ func (a *App) playingVIDLocked() string {
 }
 
 // tvReport รับรายงานจากจอทีวี ซึ่งเป็นเครื่องเดียวที่มีเสียง
+// tvLook สภาพจอทีวีล่าสุด ให้ช่องดูจอในหน้าควบคุมถาม
+type tvLook struct {
+	w, h, ps int
+	hid      bool
+	at       time.Time
+}
+
+func (a *App) tvSee(*ctx) (any, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	seen := int64(-1)
+	if l := a.look; !l.at.IsZero() && a.st.TV != "" {
+		seen = time.Since(l.at).Milliseconds()
+	}
+	return map[string]any{"w": a.look.w, "h": a.look.h, "ps": a.look.ps, "hid": a.look.hid, "seen": seen}, nil
+}
+
 func (a *App) tvReport(c *ctx) (any, error) {
 	var in struct {
 		Do, TV, Key string
@@ -1127,12 +1146,20 @@ func (a *App) tvReport(c *ctx) (any, error) {
 		Dur         int
 		Code        int
 		Playing     bool
+		W, H, PS    int
+		Hid         bool
 	}
 	if err := c.body(&in); err != nil {
 		return nil, err
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if in.Do == "look" {
+		if in.TV == a.st.TV {
+			a.look = tvLook{min(max(in.W, 0), 10000), min(max(in.H, 0), 10000), in.PS, in.Hid, time.Now()}
+		}
+		return nil, nil
+	}
 	if in.Do == "start" {
 		a.st.TV = cleanText(in.TV, 40)
 		a.changedLocked()

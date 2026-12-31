@@ -100,11 +100,15 @@ function fireworks() {
   return { party(v) { if (v && !many) next = 0; many = v; }, stop() { cancelAnimationFrame(id); removeEventListener('resize', size); c.remove(); } };
 }
 export function connect(on) {
-  let ver = '';
+  let ver = ''; const taps = new Set();
   const got = (n, d) => {
     if (n === 'state') { if (ver && ver !== d.ver) { on.update?.(); location.reload(); return; } ver = d.ver; live.st = d; festive(); on.state?.(d); }
     else if (n === 'tick') { live.tick = d; live.at = performance.now(); on.tick?.(d); } else on[n]?.(d);
+    for (const f of taps) try { f(n, d); } catch { taps.delete(f); }
   };
+  // ช่องดูจอทีวีรับข้อมูลต่อจากหน้าควบคุม ไม่เปิดสายใหม่ เพราะ Chrome จำกัดจำนวนสายต่อเครื่อง
+  if (live.watch) { const p = parent.kqFeed; p.taps.add(got); addEventListener('pagehide', () => p.taps.delete(got)); if (p.live.st) { got('state', p.live.st); got('tick', { ...p.live.tick, pos: p.position() }); } return; }
+  window.kqFeed = { taps, live, position };
   const ask = async () => { // ลิงก์สาธารณะส่งแบบต่อเนื่องไม่ได้ จึงถามเป็นรอบ เครื่องหลักตอบทันทีที่มีอะไรเปลี่ยน
     for (let since = 0; ;) {
       try { const r = await fetch('/api/poll?since=' + since, { cache: 'no-store' }); if (!r.ok) throw 0; const j = await r.json(); since = j.seq; on.online?.(true); for (const x of j.events) got(x.e, x.d); }
