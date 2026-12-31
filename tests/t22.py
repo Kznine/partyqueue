@@ -12,7 +12,7 @@ def shot(p,n):
         from PIL import Image
         im=Image.open(io.BytesIO(b)).convert('RGB');im.thumbnail((1100,900));o=io.BytesIO();im.save(o,'JPEG',quality=62);open('/tmp/shots.txt','a').write(f'SHOT {n} {base64.b64encode(o.getvalue()).decode()}\n')
 OVER="(()=>{const r=document.querySelector('#screen').getBoundingClientRect(),v=document.querySelector('#video');for(let i=1;i<8;i++)for(let j=1;j<8;j++){const e=document.elementFromPoint(r.left+r.width*i/8,r.top+r.height*j/8);if(!v.contains(e))return e?.id||e?.className||'?'}return r.width>=200&&r.height>=200&&r.right<=innerWidth&&r.bottom<=innerHeight?'':'size '+[r.left,r.top,r.width,r.height]})()"
-CUT0="[...document.querySelectorAll('#whr>*')].filter(e=>!e.hidden).map(e=>e.getBoundingClientRect()).every(r=>r.left>=0&&r.right<=innerWidth+1&&r.top>=0)&&document.querySelector('#whr').getBoundingClientRect().left>=document.querySelector('#whl').getBoundingClientRect().right-2&&document.querySelector('#whs').getBoundingClientRect().bottom<=document.querySelector('#screen').getBoundingClientRect().top+2"
+CUT="[...document.querySelectorAll('#whr>*')].filter(e=>!e.hidden).map(e=>e.getBoundingClientRect()).every(r=>r.left>=0&&r.right<=innerWidth+1&&r.top>=0)&&document.querySelector('#whr').getBoundingClientRect().left>=document.querySelector('#whl').getBoundingClientRect().right-2&&document.querySelector('#whs').getBoundingClientRect().bottom<=document.querySelector('#screen').getBoundingClientRect().top+2"
 try:
   with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--no-proxy-server','--no-sandbox','--autoplay-policy=no-user-gesture-required']);errs=[]
@@ -20,7 +20,8 @@ try:
         c=b.new_context(viewport={'width':w,'height':h},locale='th-TH',**k);c.route('https://www.youtube.com/iframe_api',lambda r:r.fulfill(path='/home/claude/test/yt_fake.js',content_type='text/javascript'));p=c.new_page();p.on('pageerror',lambda e:errs.append(str(e)));p.goto(L+url);p.wait_for_timeout(700);return p
     P=lambda p,u,d:p.evaluate('([u,d])=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}).then(r=>r.json())',[u,d])
     ST=lambda p:p.evaluate('import("/assets/app.js").then(m=>m.live.st)');VIS=lambda p:p.evaluate("!document.querySelector('#wheel').hidden")
-    end=lambda p:p.wait_for_function("document.querySelector('#wheel').classList.contains('end')&&!document.querySelector('#wheel').hidden",timeout=12000)    tv=page(1600,900,'/tv');tv.click('#begin');tv.wait_for_timeout(900);c=page(1440,900,'/control?app=1');P(c,'/api/add',{'vid':'demoSong000'});P(c,'/api/add',{'vid':'demoSong001'})
+    end=lambda p:p.wait_for_function("document.querySelector('#wheel').classList.contains('end')&&!document.querySelector('#wheel').hidden",timeout=12000)
+    tv=page(1600,900,'/tv');tv.click('#begin');tv.wait_for_timeout(900);c=page(1440,900,'/control?app=1');P(c,'/api/add',{'vid':'demoSong000'});P(c,'/api/add',{'vid':'demoSong001'})
     MON=lambda p,big=False:next((x for x in p.frames if 'watch=1' in x.url),None)
     c.wait_for_timeout(5500);f=MON(c);ok('ช่องดูจอขึ้นเองในแอปเมื่อเปิดจอทีวี',bool(f) and c.is_visible('#pvo .mon iframe'));T=ST(tv)['tv']
     x=f.evaluate("[document.querySelector('#title').textContent,document.querySelectorAll('.queue li').length,innerWidth,innerHeight,typeof YT,document.querySelectorAll('iframe,video,audio').length,performance.getEntriesByType('resource').filter(r=>/\\/events|youtube/.test(r.name)).length,!!document.querySelector('#screen img').naturalWidth]");print(x)
@@ -44,7 +45,6 @@ try:
     # ---- เล่นในแอปแทนทีวี แล้วทีวีดับ
     tv.close();c.wait_for_timeout(12500);print(c.inner_text('#pvo .mst'));ok('ทีวีปิดแล้วบอก','ไม่ตอบ' in c.inner_text('#pvo .mst'))
     c.click('#pvo>.go');c.wait_for_timeout(2500);m1=next(x for x in c.frames if 'mini=1' in x.url);ok('กดเล่นที่นี่ได้ ช่องดูจอหายไป',m1.evaluate('kqOn()&&__p.s')==1 and MON(c) is None and not c.is_visible('#pvo'));shot(c,'here')
-
     ok('ไม่มี error '+str(errs[:3]),not errs);b.close()
 finally: a.kill();m.kill()
 print('FAILED',F[0])
