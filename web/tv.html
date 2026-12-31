@@ -28,6 +28,7 @@ main{display:flex;flex-direction:column;gap:18px;min-height:0}
 .nolyr #info{flex:none}
 #words{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;text-align:center}
 .nolyr #words{display:none}
+#stage.spare #lines,#stage.spare #plain{visibility:hidden}
 #lines{flex:1;font-size:clamp(34px,4.6vw,96px)}#lines.soft{font-size:clamp(20px,min(2.6vw,4.2vh),64px)}
 #plain{font-size:clamp(22px,2.4vw,46px);line-height:1.7;font-weight:500;white-space:pre-line}
 #dock{flex:none;display:flex;gap:10px;align-items:center;padding:10px;border-radius:42px;background:var(--panel);transition:opacity .5s,transform .7s var(--ease)}
@@ -95,8 +96,10 @@ if (!WATCH && new URLSearchParams(location.search).get('watch') === '1') { locat
 live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#scan').after(nye()); $('#idle>div').append(nye(true)); $('#why').before(nye()); } await hostOnly('จอทีวี');
 const id = (MINI ? 'mini-' : '') + Math.random().toString(36).slice(2, 12);
 let st = null, on = false, player = null, ready = false, key = '', vid = '', quietUntil = 0, busy = false, resume = 0;
+const aud = new Audio(); aud.preload = 'auto'; let spare = null, spares = { songs: [], nye: '' }, sparesRev = -1, pile = [], slow = 0, calm = 0, dead = false, netOK = null, probed = -99999, probing = null, held = 0, tuneBad = false, spareBad = -99999;
+const saving = () => st?.saver === 'on' || st?.saver !== 'off' && !!st?.slow; // วิดีโอเล็ก YouTube จึงเลือกความละเอียดต่ำเอง
 let ly = { status: 'none' }, lc = null, lyKey = '', shown = -1, level = 0;
-const report = (d, x = {}) => WATCH ? Promise.resolve() : api('/api/tv', { do: d, tv: id, key, ...x }).catch(() => {});
+const report = (d, x = {}) => WATCH ? Promise.resolve() : api('/api/tv', { do: d, tv: id, key: key || st?.now?.key || '', ...x }).catch(() => {});
 
 // ---- ปุ่มบนจอ
 const playB = h('button', { class: 'btn go', style: 'min-width:128px', onclick: () => act(ctl('play', { on: !st.playing })) });
@@ -114,48 +117,49 @@ for (let i = 0; i < 18; i++) $('#bars').append(h('i', { style: `height:${30 + Ma
 
 // ---- ตัวเล่น YouTube ของจริง
 const apiReady = new Promise((ok) => { window.onYouTubeIframeAPIReady = ok; });
-const tag = h('script', { src: 'https://www.youtube.com/iframe_api' }); tag.onerror = () => toast('โหลดตัวเล่น YouTube ไม่ได้ ตรวจอินเทอร์เน็ต', 9000); if (!WATCH) document.head.append(tag);
+const loadYT = (n = 0) => { const tag = h('script', { src: 'https://www.youtube.com/iframe_api' }); tag.onerror = () => { tag.remove(); if (!n) toast('โหลดตัวเล่น YouTube ไม่ได้ ตรวจอินเทอร์เน็ต จะลองใหม่เอง', 9000); setTimeout(loadYT, 6000, n + 1); }; document.head.append(tag); }; if (!WATCH) loadYT();
 const still0 = h('img', { alt: '' }); let wk = null; if (WATCH) { ready = true; player = { getCurrentTime: position, getPlayerState: () => st?.playing ? 1 : 2 }; $('#screen').replaceChildren(still0, h('p', {}, 'วิดีโอเล่นบนทีวี')); }
 $('#open').onclick = (e) => { e.preventDefault(); api('/api/open', { page: 'control' }).catch(() => { if (!window.open('/control', 'kq-control', 'popup,width=1280,height=860')) location.href = '/control'; }); };
 const want = () => !st?.now ? '' : !st.vocalOn && st.alts[st.alt] ? st.alts[st.alt] : st.now.vid;
 $('#begin').onclick = async () => {
   if (WATCH) return;
-  if (!MINI && !document.fullscreenElement) full(); $('#begin').disabled = true; warmSound(); await apiReady;
-  if (!player) await new Promise((ok) => { player = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { ready = true; ok(); }, onStateChange: change, onError: broke } }); });
+  if (!MINI && !document.fullscreenElement) full(); $('#begin').disabled = true; warmSound(); aud.load();
+  const made = apiReady.then(() => player ? 0 : new Promise((ok) => { player = new YT.Player('yt', { width: '100%', height: '100%', playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, origin: location.origin }, events: { onReady: () => { ready = true; ok(); }, onStateChange: change, onError: broke } }); })); // เน็ตช้ามากก็เริ่มงานได้เลย ตัวเล่นตามมาทีหลัง
+  await Promise.race([made, new Promise((r) => setTimeout(r, 7000))]); if (!ready) made.then(() => { if (on) draw(); });
   while (!st) await new Promise((r) => setTimeout(r, 100)); // เริ่มก่อนรู้ว่าเพลงถึงไหน จะเล่นใหม่ตั้งแต่ต้น
   $('#begin').disabled = false; took = performance.now(); setTimeout(draw, 1600); on = true; key = vid = ''; resume = live.tick.key === st?.now?.key ? live.tick.pos : 0;
   await act(api('/api/tv', { do: 'start', tv: id })); if (!MINI) listen(); draw();
 };
 function change(e) {
-  if (e.data === 1) try { player.setOption('captions', 'track', {}); } catch {} // มีเนื้อร้องบนจออยู่แล้ว ไม่ต้องขึ้นคำบรรยายซ้อน
+  if (spare) return; if (e.data === 1) try { player.setOption('captions', 'track', {}); } catch {} // มีเนื้อร้องบนจออยู่แล้ว ไม่ต้องขึ้นคำบรรยายซ้อน
   if (!on || busy || warm) return;
   if (e.data === 0) { report('ended'); return; }
   if ((e.data === 1 || e.data === 2) && performance.now() > quietUntil) { const p = e.data === 1; setTimeout(() => { if (performance.now() > quietUntil && player.getPlayerState() === e.data && p !== st.playing) report('playing', { playing: p }); }, 450); }
 }
-function broke(e) { window.kqErr = e.data; if (!on) return; if (e.data === 153) { toast('YouTube ไม่รู้จักหน้านี้ ให้เปิดผ่าน http://localhost', 9000); return; } report('error', { code: e.data }); }
+async function broke(e) { window.kqErr = e.data; if (!on || spare) return; const k = key; if (e.data === 153) { toast('YouTube ไม่รู้จักหน้านี้ ให้เปิดผ่าน http://localhost', 9000); return; } const ok = await probe(); if (!on || k !== key) return; if (!ok || !st.eve?.arm && st.vocalOn && st.now?.byId !== 'nye' && ![2, 100, 101, 150].includes(e.data)) { dead = true; if (ok) report('late'); return; } report('error', { code: e.data }); } // เน็ตหลุดไม่ใช่ความผิดของคลิป อย่าทิ้งเพลง
 const hush = () => { quietUntil = performance.now() + 2500; };
 async function sync() {
   if (WATCH) { const k = st.now?.key || '', v = want(), old = wk; if (v !== vid) { vid = v; if (v) still0.src = '/cover/' + v; } wk = k; if (k && k !== old && old !== null && on && st.now.byId !== 'nye' && !st.now.from && !phase()) curtain(st.now); return; }
-  if (!on || !ready) return; const now = st.now, v = want();
+  if (spare && (st.now?.key !== spare.key || !on)) endSpare(); if (!on || !ready) return; const now = st.now, v = want(); if (spare) { spareSync(); return; }
   if (now?.byId === 'nye' && st.eve.arm) { // โหลดเพลงเที่ยงคืนแบบปิดเสียง แล้วหยุดรอที่วินาทีแรก
-    if (now.key !== key) { key = now.key; vid = v; busy = false; resume = 0; warm = 1; goAt = 0; hush(); player.mute(); player.loadVideoById({ videoId: v, startSeconds: 0 }); } return;
+    if (now.key !== key) { key = now.key; vid = v; fresh(); busy = false; resume = 0; warm = 1; goAt = 0; hush(); player.mute(); player.loadVideoById({ videoId: v, startSeconds: 0 }); } return;
   }
   if (warm) { if (now?.key === key) { goEve(); return; } warm = 0; }
   if (now?.byId !== 'nye') { goAt = 0; eve?.hint(false); } if (player.isMuted?.()) player.unMute();
   if (!now) { if (key) { key = vid = ''; player.stopVideo(); } return; }
   if (now.key !== key) {
-    const at = resume || now.from || 0; resume = 0; key = now.key; vid = v; busy = true; player.pauseVideo(); if (now.byId === 'nye') goAt = performance.now(); else if (!at && !phase()) await curtain(now); if (key !== now.key) return; busy = false; hush();
+    const at = resume || now.from || 0; resume = 0; key = now.key; vid = v; fresh(); busy = true; player.pauseVideo(); if (now.byId === 'nye') goAt = performance.now(); else if (!at && !phase()) await curtain(now); if (key !== now.key) return; busy = false; hush();
     vid = want(); st.playing ? player.loadVideoById({ videoId: vid, startSeconds: at }) : player.cueVideoById({ videoId: vid, startSeconds: at });
   } else if (v !== vid && !busy) { vid = v; hush(); player.loadVideoById({ videoId: v, startSeconds: player.getCurrentTime() || 0 }); }
   if (busy) return; player.setVolume(loud());
   const ps = player.getPlayerState(); if (st.playing && (ps === 2 || ps === 5)) { hush(); player.playVideo(); } if (!st.playing && (ps === 1 || ps === 3)) { hush(); player.pauseVideo(); }
 }
-setInterval(() => { if (on && ready && !busy && key) { const p = player.getCurrentTime?.() || 0; report('tick', { pos: p, dur: Math.round(player.getDuration?.() || 0) }); } }, 1000);
-if (!MINI && !WATCH) setInterval(() => { if (on && ready) report('look', { w: innerWidth, h: innerHeight, ps: player.getPlayerState?.() ?? -1, hid: document.hidden }); }, 2000); // ให้ช่องดูจอในหน้าควบคุมรู้ว่าทีวียังทำงาน
+setInterval(() => { if (on && !busy && (ready && key || spare)) { const t = spare?.kind === 'tune', p = t ? aud.currentTime : Math.max(held, ready ? player.getCurrentTime?.() || 0 : 0); report('tick', { pos: p, dur: t || !ready ? 0 : Math.round(player.getDuration?.() || 0) }); } }, 1000);
+if (!MINI && !WATCH) setInterval(() => { if (on) report('look', { w: innerWidth, h: innerHeight, ps: spare ? (aud.paused ? 2 : 1) : ready ? player.getPlayerState?.() ?? -1 : -1, hid: document.hidden }); }, 2000); // ให้ช่องดูจอในหน้าควบคุมรู้ว่าทีวียังทำงาน
 // ถ้าเบราว์เซอร์ไม่ยอมเริ่มเล่นเอง ลองสั่งซ้ำ แล้วบอกวิธีแก้บนจอ
 let stuck = 0;
 setInterval(() => {
-  if (!on || !ready || busy || warm || !key || !st?.playing || [1, 3, 0].includes(player.getPlayerState())) { stuck = 0; return; }
+  if (!on || !ready || busy || warm || spare || !key || !st?.playing || [1, 3, 0].includes(player.getPlayerState())) { stuck = 0; return; }
   if (++stuck === 2) { hush(); player.playVideo(); } if (stuck === 4) toast('เบราว์เซอร์ยังไม่ยอมเล่นเอง กดปุ่มเล่นบนวิดีโอหนึ่งครั้ง', 9000);
 }, 1500);
 async function curtain(s) {
@@ -182,46 +186,81 @@ setInterval(() => {
   if (!st) return; if (!on && st.wheel) oldW = st.wheel.id; const w = wheelOn(); if (w !== turning) { turning = w; document.body.classList.toggle('wheel', w); live.cover = w; fit(); } wheel?.show(w ? st.wheel : null, st.wheel?.id === oldW);
   const c = clockOn(); if (c !== ticking) { ticking = c; document.body.classList.toggle('clock', c); face2.show(c); fit(); if (!c) live.cover = w; }
   const p = phase(); if (p !== seen) { if (p && !seen) { const v = $('#video'); v.style.transition = 'none'; fit(); v.offsetWidth; v.style.transition = ''; } seen = p; fit(); }
-  eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (c) live.cover = true; if (!on || !ready || WATCH) return;
-  const l = left(), f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
-  score(st.eve?.at && (st.eve.try || !st.eve.off) && l < 15000 ? l : null, st.volume);
+  eve?.show(p, { at: st.eve?.at, song: shown0(), mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (c) live.cover = true; if (!on || WATCH) return;
+  const l = left(); score(st.eve?.at && (st.eve.try || !st.eve.off) && l < 15000 ? l : null, st.volume);
+  if (spare) { aud.volume = loud() / 100; return; } if (!ready) { if (st.eve?.live && st.now?.byId === 'nye' && st.playing && !tuneBad) goSpare('tune'); return; }
+  const f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
   if (warm === 1 && player.getPlayerState() === 1 && player.getCurrentTime() > .25) { warm = 2; player.pauseVideo(); player.seekTo(0, true); }
   if (warm && l <= 0) goEve();
   if (goAt && st.now?.byId === 'nye' && st.playing) {
     const w = performance.now() - goAt, s = player.getPlayerState(); if (s === 1 && player.getCurrentTime() > .3 && !player.isMuted?.()) { goAt = 0; eve?.hint(false); return; }
-    const can = navigator.userActivation?.hasBeenActive ?? true; if (w > 2500 && !can) eve?.hint(true); else if (s === 3 && w > 12000 || w > 40000) { goAt = 0; report('error', { code: -1 }); } // โหลดไม่ขึ้น ให้เครื่องหลักเปลี่ยนคลิป
+    const can = navigator.userActivation?.hasBeenActive ?? true; if (w > (netOK === false ? 900 : 3500) && s !== 1 && (s === 3 || dead || netOK === false) && can && !tuneBad) { goSpare('tune'); return; } if (w > 2500 && !can) eve?.hint(true); else if (s === 3 && w > 12000 || w > 40000) { goAt = 0; report('error', { code: -1 }); } // โหลดไม่ขึ้น ให้เครื่องหลักเปลี่ยนคลิป
   }
 }, 40);
-for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (WATCH) return; if (on) warmSound(); if (goAt && ready && !warm) { player.unMute(); player.playVideo(); } });
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (WATCH) return; if (on) warmSound(); if (spare && aud.paused && st?.playing) aud.play().catch(() => {}); if (goAt && ready && !warm) { player.unMute(); player.playVideo(); } });
 addEventListener('pagehide', () => { try { if (on && !MINI && !WATCH && st?.eve?.at && left() < 900000) sessionStorage.setItem('kq-go', '1'); } catch {} }); // โหลดหน้าใหม่ก่อนเที่ยงคืนไม่นาน เริ่มต่อเองไม่ต้องกด
 
 // กรอบวิดีโอเท่าสัดส่วนจริงของคลิป จึงไม่มีแถบดำที่ตัวเล่นเติมเอง
 function fit() {
   if (MINI) return;
-  const p = phase(); if (p) { const v = $('#video'), r = st.ratio || 16 / 9, go = p === 'go', w = go ? Math.min(innerWidth * .7, innerHeight * .6 * r) : Math.min(Math.max(356, Math.min(560, innerWidth * .24)), innerHeight * .4 * r), hh = w / r, right = go ? (innerWidth - w) / 2 : innerWidth * .03; Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(hh) + 'px', left: Math.round(innerWidth - right - w) + 'px', top: Math.round(go ? innerHeight * .275 : innerHeight * .955 - 34 - hh) + 'px' }); return; }
-  if (wheelOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .36, innerHeight * .4 * r)); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: Math.round(innerHeight * .96 - w / r) + 'px' }); return; }
-  if (clockOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .3, innerHeight * .36 * r)), t = Math.round(innerHeight * .96 - w / r); face2.el.style.setProperty('--w', Math.round(Math.max(w, innerWidth * .28)) + 'px'); face2.el.style.setProperty('--b', st.now ? Math.round(innerHeight - t + innerHeight * .025) + 'px' : '4vh'); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: t + 'px' }); return; }
+  const p = phase(), thin = saving(); if (p) { const v = $('#video'), r = st.ratio || 16 / 9, go = p === 'go', w = thin ? Math.max(200 * r, 356) : go ? Math.min(innerWidth * .7, innerHeight * .6 * r) : Math.min(Math.max(356, Math.min(560, innerWidth * .24)), innerHeight * .4 * r), hh = w / r, right = go ? (innerWidth - w) / 2 : innerWidth * .03; Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(hh) + 'px', left: Math.round(innerWidth - right - w) + 'px', top: Math.round(go ? innerHeight * .275 : innerHeight * .955 - 34 - hh) + 'px' }); return; }
+  if (wheelOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = thin ? Math.max(200 * r, 356) : Math.max(356, Math.min(innerWidth * .36, innerHeight * .4 * r)); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: Math.round(innerHeight * .96 - w / r) + 'px' }); return; }
+  if (clockOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = thin ? Math.max(200 * r, 356) : Math.max(356, Math.min(innerWidth * .3, innerHeight * .36 * r)), t = Math.round(innerHeight * .96 - w / r); face2.el.style.setProperty('--w', Math.round(Math.max(w, innerWidth * .28)) + 'px'); face2.el.style.setProperty('--b', st.now ? Math.round(innerHeight - t + innerHeight * .025) + 'px' : '4vh'); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: t + 'px' }); return; }
   $('#video').style.left = $('#video').style.top = '';
   const t = $('#top'), v = $('#video'), r = st?.ratio || 16 / 9; if (!t.clientWidth) return; const small = innerWidth <= 1000, big = $('#stage').classList.contains('nolyr');
-  const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r));
+  const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r, thin ? Math.max(200 * r, 356) : 1e9));
   v.style.aspectRatio = 'auto'; v.style.width = Math.round(w) + 'px'; v.style.height = Math.round(w / r) + 'px';
 }
 addEventListener('resize', fit); document.fonts?.ready.then(fit);
 
 // ---- วาดหน้าจอ
 const roll = lyricRoll($('#lines')), tidy = smoothClock(); let lastUrl = '', claimed = -9999, took = -9999;
+// ---- เน็ตช้าหรือหลุด: ลองต่อจากจุดเดิม แล้วเล่นไฟล์เสียงสำรองในเครื่องระหว่างรอ
+const shown0 = () => { const n = st.now, t = st.net; if (!n || !t) return n; return t.kind === 'slow' || t.kind === 'ask' ? { ...n, channel: 'เน็ตช้า กำลังโหลดต่อจากจุดเดิม' } : { ...n, title: t.song, channel: n.byId === 'nye' ? '' : 'เน็ตช้า เพลงในคิวรออยู่', by: 'เพลงสำรองในเครื่อง', byId: 'auto', dur: 0, spare: true }; };
+function fresh() { slow = calm = held = 0; dead = false; }
+async function probe() { if (probing) return probing; probing = (async () => { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000), r = await fetch('/api/net', { signal: c.signal }); clearTimeout(t); netOK = !!(await r.json()).ok; } catch { netOK = false; } probed = performance.now(); probing = null; return netOK; })(); return probing; }
+const note = (kind, song = '') => report('net', { kind, song });
+function again() { if (!ready || !st?.now || busy) return; const p = Math.max(player.getCurrentTime?.() || 0, held); fresh(); held = p; hush(); player.loadVideoById({ videoId: vid = want(), startSeconds: p }); if (!st.playing) player.pauseVideo(); }
+async function goSpare(kind) {
+  if (spare || !st?.now) return; let l = [];
+  if (kind === 'tune') { const f = spares.songs.find((s) => s.id === spares.nye); l = [...(f ? [{ url: '/spare/' + f.id, name: f.name }] : []), { url: '/assets/sfx/syne.ogg', name: 'Auld Lang Syne' }]; }
+  else { if (!pile.length) pile = spares.songs.filter((s) => s.id !== spares.nye || spares.songs.length === 1).map((s) => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); l = pile.splice(0).map((s) => ({ url: '/spare/' + s.id, name: s.name })); }
+  if (!l.length) return; const me = spare = { kind, key: st.now.key }; if (ready) { held = Math.max(held, player.getCurrentTime?.() || 0); hush(); player.pauseVideo(); }
+  while (l.length && spare === me) {
+    const s = l.shift(); aud.src = s.url; aud.volume = loud() / 100; try { await aud.play(); } catch { continue; } // ไฟล์เสียหรือเปิดไม่ได้ ลองไฟล์ถัดไป
+    if (spare !== me) return; if (kind === 'spare') pile = l.map((x) => ({ id: x.url.slice(7), name: x.name })); goAt = 0; eve?.hint(false); await note(kind, s.name); me.told = true; if (!st.playing) aud.pause(); return;
+  }
+  if (spare === me) { spare = null; if (kind === 'tune') tuneBad = true; else { spareBad = performance.now(); if (st.net) note(''); } again(); }
+}
+function endSpare() { if (!spare) return; spare = null; aud.pause(); aud.removeAttribute('src'); aud.load(); }
+function spareSync() { if (!spare.told) return; if (st.playing && aud.paused && !aud.ended) aud.play().catch(() => {}); else if (!st.playing && !aud.paused) aud.pause(); }
+aud.onended = async () => { const s = spare; if (!s) return; if (s.kind === 'tune') { endSpare(); report('ended'); return; } const ok = await probe(); if (spare !== s) return; spare = null; if (ok) { note(''); again(); } else goSpare('spare'); };
+aud.onerror = () => { if (spare?.told && aud.getAttribute('src')) { spare = null; goSpare('spare'); } };
+setInterval(() => {
+  if (!on || WATCH || !st?.now || busy) return; const old = performance.now() - probed;
+  if (warm) { if (warm === 1 && old > 4000) probe(); if (warm === 1 && dead && netOK) { dead = false; key = ''; sync(); } return; } if (spare) return; if (!st.playing) { calm = 0; return; }
+  const nye = st.now.byId === 'nye'; if (!nye) tuneBad = false; const s = ready ? player.getPlayerState() : -9; if (nye && st.eve?.arm) return;
+  if (s === 1 && !dead) { if (++calm >= 3) { slow = held = 0; netOK = null; if (st.net?.kind === 'slow') note(''); } return; } calm = 0;
+  const idle = s === -1 || s === 5 || s === -9; if (s === 0 || s === 2 && !dead) return; if ((slow >= 2 || idle) && old > 5000) probe(); // โฆษณาก็ขึ้นสถานะ -1 จึงนับว่าช้าเมื่อเน็ตหลุดจริงเท่านั้น
+  if (idle && !dead && netOK !== false) return; slow++; const have = spares.songs.length && performance.now() - spareBad > 30000;
+  if (slow === 4 && !st.net) note('slow'); if (nye) { if (slow >= 4 && !tuneBad && !goAt) goSpare('tune'); return; }
+  if (have && (netOK === false ? slow >= 4 : slow >= 15)) { goSpare('spare'); return; }
+  if (dead ? netOK && slow % 8 === 0 : s === 3 && netOK && (slow === 25 || slow === 50)) { const n = slow; again(); slow = n; } if (netOK && slow === 80) { report('late'); slow = 0; }
+}, 1000);
 function draw() {
-  if (!st) return; if (WATCH) { on = !!st.tv && !st.tv.startsWith('mini-'); document.body.classList.add('quiet'); } setMode(st.mode); mode.draw(); const now = st.now, other = !WATCH && on && st.tv && st.tv !== id && performance.now() - took > 1500; // เพิ่งกดเริ่ม ข่าวเก่าของจอเดิมอาจยังมาไม่หมด
+  if (!st) return; if (WATCH) { on = !!st.tv && !st.tv.startsWith('mini-'); document.body.classList.add('quiet'); } setMode(st.mode); mode.draw(); const now = shown0(), other = !WATCH && on && st.tv && st.tv !== id && performance.now() - took > 1500; // เพิ่งกดเริ่ม ข่าวเก่าของจอเดิมอาจยังมาไม่หมด
   if (other) { on = false; player?.pauseVideo(); $('#why').textContent = 'ปาร์ตี้เปิดอยู่ที่หน้าจออื่น กดเริ่มเพื่อย้ายมาจอนี้'; }
   if (!WATCH && on && !st.tv && performance.now() - claimed > 3000) { claimed = performance.now(); api('/api/tv', { do: 'start', tv: id }).catch(() => {}); } // โปรแกรมเพิ่งเปิดใหม่
   $('#start').hidden = on; $('#idle').hidden = !on || !!now; $('#stage').hidden = !now;
   if (st.url !== lastUrl) { lastUrl = st.url; $('#scan>div').replaceChildren(qr(st.url)); $('#big>div').replaceChildren(qr(st.url)); }
   const net = st.pub === 'on', [way, more, shut] = doorWay(st), fix = st.door && !net && st.vpn !== 'only' && st.door !== 'all'; $('#big p').textContent = net ? 'ใช้เน็ตไหนก็เข้าได้' : 'หรือพิมพ์ ' + st.url.replace('http://', ''); $('#big p:last-of-type').textContent = more; $('#scan .sub').textContent = way; for (const x of ['#scan>div', '#big>div']) $(x).style.opacity = shut ? .25 : 1; doorB.forEach((b) => { b.hidden = !fix; }); anyNet.draw();
-  if (ticking) fit(); face2?.draw(st, way); playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 20), st.playing ? 'หยุด' : 'เล่น'); sws.forEach((s) => s.draw());
+  if (ticking) fit(); face2?.draw({ ...st, now }, way); playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 20), st.playing ? 'หยุด' : 'เล่น'); sws.forEach((s) => s.draw());
   $('#count').textContent = st.queue.length + ' เพลง'; $('#empty').hidden = st.queue.length > 0 || !!st.up; $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : [])); if (now) list.render(st.queue);
   tint(bg, now?.vid); $('#stage').classList.toggle('nolyr', !st.lyricsOn || ['none', 'loading'].includes(ly.status) || ly.key !== now?.key);
   if (now) { $('#title').textContent = now.title; $('#artist').textContent = now.channel; $('#singer').replaceChildren(face(now.by, now.byId, 38), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.byId === 'nye' ? now.by : `${now.by} กำลังร้อง`); $('#time').lastElementChild.textContent = now.dur ? clock(now.dur) : ''; }
-  fit(); const k = (now?.key || '') + st.lyricsRev + want(); if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; shown = -1; $('#plain').hidden = l.status !== 'plain'; $('#lines').hidden = l.status !== 'ok'; draw(); roll.set(lc); }); }
+  fit(); const k = (st.now?.key || '') + st.lyricsRev + want(); if (k !== lyKey) { lyKey = k; loadLyrics().then((l) => { if (k !== lyKey) return; ly = l; lc = l.status === 'ok' ? lyricClock(l.lines) : null; shown = -1; $('#plain').hidden = l.status !== 'plain'; $('#lines').hidden = l.status !== 'ok'; draw(); roll.set(lc); }); }
+  $('#stage').classList.toggle('spare', !!now?.spare); if (st.spareRev !== sparesRev && !WATCH) { sparesRev = st.spareRev; api('/api/spare').then((j) => { spares = j; }).catch(() => { sparesRev = -1; }); }
+  if (!WATCH && on && !spare && st.net?.kind === 'ask') goSpare('spare'); if (spare && st.net?.kind === spare.kind) spare.seen = true; if (spare?.seen && !st.net && spare.kind === 'spare') { endSpare(); again(); }
   sync();
 }
 bg.addEventListener('tint', (e) => { $('#glow').style.background = `radial-gradient(closest-side,${e.detail[0]},transparent)`; });
@@ -262,17 +301,18 @@ function frame() {
   requestAnimationFrame(frame); meter(); const b = sound(); level += (b - level) * .4;
   pulse.style.transform = `scale(${1 + level * .1})`; glow.style.transform = `scale(${1 + level * .09})`; glow.style.opacity = st?.lightOn ? .3 + level * .5 : 0;
   if (!st?.now || !on) { face2?.play(0, false); return; } const p = !busy && ready ? tidy(player.getCurrentTime?.() || 0, player.getPlayerState?.() === 1) : 0;
-  if (ticking) { face2.play(p, !busy && ready && player.getPlayerState?.() === 1); return; }
+  if (ticking) { if (spare) { face2.play(0, !aud.paused); return; } face2.play(p, !busy && ready && player.getPlayerState?.() === 1); return; }
   $('#time').firstElementChild.textContent = clock(p); $('#time i').style.width = st.now.dur ? Math.min(100, p / st.now.dur * 100) + '%' : 0;
   if (!st.lyricsOn || ly.key !== st.now.key) return;
   if (ly.status === 'plain') { const n = ly.lines.length, i = Math.max(0, Math.min(n - 4, Math.floor(p / (st.now.dur || 240) * n) - 1)); if (i !== shown) { shown = i; $('#plain').textContent = ly.lines.slice(i, i + 4).map((l) => l.text).join('\n'); } return; }
   if (lc) roll.draw(p - ly.offset);
 }
+window.kqSpare = () => ({ kind: spare?.kind || '', paused: aud.paused, t: aud.currentTime, src: aud.getAttribute('src') || '', vol: aud.volume }); // ให้ชุดทดสอบดู
 frame(); let newsT;
 addEventListener('keydown', (e) => { if (!on || WATCH || e.target.closest('input,select,dialog,.grip') || e.ctrlKey || e.metaKey) return; if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); act(ctl('play', { on: !st.playing })); } if (e.code === 'KeyN') act(ctl('next')); if (e.code === 'KeyL') act(ctl('lyrics', { on: !st.lyricsOn })); if (e.code === 'KeyF') full(); });
 connect({
   update() { try { if (on && !WATCH) sessionStorage.setItem('kq-go', '1'); } catch {} },
-  state(s) { st = s; draw(); }, seek({ pos }) { if (on && ready && key) { hush(); player.seekTo(pos, true); } },
+  state(s) { st = s; draw(); }, seek({ pos }) { if (spare) { held = pos; return; } held = 0; if (on && ready && key) { hush(); player.seekTo(pos, true); } },
   toast({ text }) { const n = $('#news'); n.textContent = text; if (!still()) n.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 500 }); clearTimeout(newsT); newsT = setTimeout(() => { n.textContent = ''; }, 7000); },
   say({ text }) { if (!on) return; const e = $('#say'); e.textContent = text; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 6000); }
 });

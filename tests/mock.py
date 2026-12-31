@@ -24,6 +24,7 @@ def art(k):
     b=io.BytesIO();im.save(b,'JPEG',quality=90);return b.getvalue()
 N={'search':0}
 Q={'out':False}
+NET={'off':False} # จำลองเน็ตหลุดสำหรับภาพจาก YouTube
 GH={'v':'','bad':''}
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
@@ -48,6 +49,8 @@ class H(BaseHTTPRequestHandler):
         if p=='/api/playlistItems': return out({'items':[{'contentDetails':{'videoId':k}} for k in (list(V)[8:12] if q['playlistId']=='UUxx' else [k for k in V if 'UU'+cid(V[k]['c'])[2:]==q['playlistId']]+[k for k in M if 'UU'+cid(M[k]['c'])[2:]==q['playlistId']][:50])]})
         if p=='/oembed':
             k=q['url'][-11:];return out({'title':V[k]['t'],'author_name':V[k]['c']} if k in V else {},200 if k in V else 404)
+        if p=='/net': NET['off']='off' in q;return out(NET)
+        if p.startswith('/img/') and NET['off']: return out({},503)
         if p.startswith('/img/'): return out(art(p.split('/')[2]),200,'image/jpeg')
         if p=='/lrc/search':
             s=q.get('q') or q.get('track_name','');r=[]

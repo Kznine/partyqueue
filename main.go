@@ -48,6 +48,7 @@ type Song struct {
 	By      string   `json:"by,omitempty"`
 	ByID    string   `json:"byId,omitempty"`
 	From    float64  `json:"from,omitempty"` // ร้องค้างไว้ เล่นต่อจากวินาทีนี้
+	Late    bool     `json:"late,omitempty"` // เคยสลับไปทีหลังเพราะโหลดไม่ขึ้น
 	Kar     int      `json:"kar,omitempty"`  // ค้างไว้ตอนใช้คลิปคาราโอเกะตัวที่เท่าไร นับจาก 1
 }
 
@@ -91,6 +92,11 @@ type State struct {
 	Ratio     float64  `json:"ratio"` // สัดส่วนของคลิปที่กำลังเล่น
 	Eve       Eve      `json:"eve"`
 	Wheel     *Wheel   `json:"wheel,omitempty"`
+	Saver     string   `json:"saver"` // ย่อวิดีโอให้ใช้เน็ตน้อย: on, off หรือว่าง = เปิดเองเมื่อเน็ตช้า
+	Slow      bool     `json:"slow"`  // พบว่าเน็ตช้าตั้งแต่เปิดโปรแกรมรอบนี้
+	Net       *NetNote `json:"net,omitempty"`
+	SpareN    int      `json:"spareN"` // จำนวนเพลงสำรอง รายชื่ออยู่ที่ /api/spare เพราะแขกไม่ต้องใช้
+	SpareRev  int      `json:"spareRev"`
 }
 
 type Guest struct {
@@ -122,6 +128,8 @@ type Config struct {
 	ExtBad       bool // ส่วนขยายเปิดหน้าแอปไม่ขึ้นครั้งล่าสุด มักเพราะโฟลเดอร์ถูกย้ายหรือลบ
 	ExtVer       string
 	Wheel        WheelCfg
+	Spares       []Spare
+	SpareNYE     string // ไฟล์ที่ใช้แทนเพลงเที่ยงคืนเมื่อเน็ตหลุด
 }
 
 type Play struct {
@@ -159,6 +167,7 @@ type App struct {
 	pubErr   string
 	pubLog   string
 	look     tvLook
+	slowAt   time.Time
 	seq      int64
 	log      []event
 	wake     chan struct{}
@@ -274,6 +283,7 @@ func newApp(dir string) (*App, error) {
 	a.st.TV, a.st.Pub, a.st.NewVer, a.st.Undo = "", "", "", ""
 	a.eveBad = map[string]bool{}
 	a.st.Eve.Clock, a.st.Wheel = 0, nil
+	a.st.Net, a.st.Slow = nil, false
 	if e := &a.st.Eve; e.Try { // ปิดโปรแกรมกลางการซ้อม
 		if isEve(a.st.Now) {
 			a.st.Now = nil
@@ -346,6 +356,7 @@ func (a *App) viewLocked() State {
 	s := a.st
 	s.HasKey = a.cfg.APIKey != ""
 	s.Ver = version
+	s.SpareN = len(a.cfg.Spares)
 	if s.Ratio = a.yt.ratio(a.playingVIDLocked()); s.Ratio == 0 {
 		s.Ratio = 16.0 / 9
 	}
@@ -451,7 +462,7 @@ func (a *App) nowDoneLocked() {
 	if n == nil {
 		return
 	}
-	n.From, n.Kar = 0, 0
+	n.From, n.Kar, n.Late = 0, 0, false
 	if isEve(n) {
 		if !a.st.Eve.Try {
 			n.At = time.Now().UnixMilli()
@@ -506,7 +517,7 @@ func (a *App) nextLocked() {
 }
 
 func (a *App) startLocked(n Song) {
-	a.st.Now, a.st.Playing, a.st.VocalOn = &n, true, true
+	a.st.Now, a.st.Playing, a.st.VocalOn, a.st.Net = &n, true, true, nil
 	a.st.Alts, a.st.Alt = append([]string{}, a.cfg.Pairs[n.VID]...), 0
 	if n.Kar > 0 && n.Kar <= len(a.st.Alts) {
 		a.st.VocalOn, a.st.Alt = false, n.Kar-1
@@ -958,6 +969,11 @@ func (a *App) routes() http.Handler {
 	m.HandleFunc("/api/ext/open", a.api(hostOnly, "POST", a.openExt))
 	m.HandleFunc("/api/ext/hello", a.api(hostOnly, "POST", a.extHello))
 	m.HandleFunc("/api/open", a.api(hostOnly, "POST", a.openWindow))
+	m.HandleFunc("GET /api/spare", a.api(hostOnly, "GET", a.spareGet))
+	m.HandleFunc("POST /api/spare/add", a.spareAdd)
+	m.HandleFunc("POST /api/spare/set", a.api(hostOnly, "POST", a.spareSet))
+	m.HandleFunc("GET /spare/{id}", a.spareFile)
+	m.HandleFunc("GET /api/net", a.api(hostOnly, "GET", a.netTest))
 	m.HandleFunc("GET /api/tv/look", a.api(hostOnly, "GET", a.tvSee))
 	m.HandleFunc("/api/tv", a.api(hostOnly, "POST", a.tvReport))
 	m.HandleFunc("/api/lyrics", a.api(anyone, "GET", func(c *ctx) (any, error) { return a.yt.lyricsView(), nil }))
@@ -1061,6 +1077,18 @@ func (a *App) control(c *ctx) (any, error) {
 			return nil, fail(400, "ไม่มีหน้านี้")
 		}
 		a.st.Face = in.Text
+	case "saver":
+		a.st.Saver = map[bool]string{true: "on", false: "off"}[in.On]
+	case "spare": // เล่นเพลงสำรองเลย หรือกลับไปเพลงในคิว จอทีวีเป็นคนทำ
+		if !in.On {
+			a.st.Net = nil
+		} else if a.st.Now == nil || isEve(a.st.Now) {
+			return nil, fail(409, "ต้องมีเพลงในคิวเล่นอยู่ก่อน")
+		} else if len(a.cfg.Spares) == 0 {
+			return nil, fail(409, "ยังไม่มีเพลงสำรอง เพิ่มไฟล์เสียงก่อน")
+		} else if a.st.Net == nil || a.st.Net.Kind != "spare" {
+			a.st.Net = &NetNote{Kind: "ask"}
+		}
 	case "fest":
 		a.st.Fest = map[bool]string{true: "on", false: "off"}[in.On]
 	case "vocal":
@@ -1148,6 +1176,7 @@ func (a *App) tvSee(*ctx) (any, error) {
 func (a *App) tvReport(c *ctx) (any, error) {
 	var in struct {
 		Do, TV, Key string
+		Kind, Song  string
 		Pos         float64
 		Dur         int
 		Code        int
@@ -1167,6 +1196,7 @@ func (a *App) tvReport(c *ctx) (any, error) {
 		return nil, nil
 	}
 	if in.Do == "start" {
+		a.st.Net = nil
 		a.st.TV = cleanText(in.TV, 40)
 		a.changedLocked()
 		return nil, nil
@@ -1175,6 +1205,14 @@ func (a *App) tvReport(c *ctx) (any, error) {
 		return nil, nil // รายงานจากจอเก่า หรือเพลงที่ข้ามไปแล้ว
 	}
 	switch in.Do {
+	case "net":
+		a.netNoteLocked(in.Kind, in.Song)
+		a.changedLocked()
+	case "late":
+		if !isEve(a.st.Now) {
+			a.lateLocked()
+			a.changedLocked()
+		}
 	case "tick":
 		a.pos, a.posAt = max(0, in.Pos), time.Now()
 		if in.Pos > 5 {
