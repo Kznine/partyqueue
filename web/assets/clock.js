@@ -3,13 +3,13 @@ import { h, still, pic, face, clock, qr, nye, now } from '/assets/app.js';
 
 const two = (v) => String(v).padStart(2, '0'), N = 72;
 // bins() คืนเสียงจริงจาก AME2 หรือไมค์ หรือ null ถ้าไม่มี กรณีนั้นวาดคลื่นจำลองที่ขยับเฉพาะตอนเพลงเล่น
-export function clockStage({ close, bins }) {
+export function clockStage({ close, bins, opts }) {
   const cell = () => h('i'), H = [cell(), cell()], M = [cell(), cell()], S = [cell(), cell()], date = h('p', { id: 'ckd' }), time = h('div', { id: 'ckt', class: 'd', role: 'timer', 'aria-live': 'off' }, h('span', {}, H, h('b', {}, ':'), M), h('small', {}, S));
   const cv = h('canvas', { 'aria-hidden': 'true' }), title = h('h1', { class: 'two' }), who = h('div', { id: 'ckw' }), p0 = h('span'), p1 = h('span'), song = h('div', { id: 'cks' }, title, who), wave = h('div', { id: 'ckv' }, p0, cv, p1), code = h('div', { id: 'ckq' }), n = h('span', { class: 'sub' }), list = h('ol'), none = h('p', { class: 'sub' }, 'คิวว่าง สแกนแล้วเพิ่มเพลงได้เลย');
-  const el = h('div', { id: 'clock', hidden: true }, h('div', { id: 'ckl' }, h('div', { id: 'cktop' }, date, nye()), time, wave, song), h('div', { id: 'ckr' }, h('div', { id: 'ckh' }, code, h('div', {}, h('h2', {}, 'สแกนเพิ่มเพลง'), h('p', { class: 'sub' }), h('div', { id: 'ckn' }, h('b', {}, 'คิวถัดไป'), n))), list, none), h('div', { id: 'ckb' }, h('button', { class: 'btn', onclick: close }, 'กลับหน้าเพลง'))); document.body.append(el);
+  const el = h('div', { id: 'clock', hidden: true }, h('div', { id: 'ckl' }, h('div', { id: 'cktop' }, date, nye()), time, wave, song), h('div', { id: 'ckr' }, h('div', { id: 'ckh' }, code, h('div', {}, h('h2', {}, 'สแกนเพิ่มเพลง'), h('p', { class: 'sub' }), h('div', { id: 'ckn' }, h('b', {}, 'คิวถัดไป'), n))), none, list), h('div', { id: 'ckb' }, h('button', { class: 'btn', onclick: close }, 'กลับหน้าเพลง'), ' ', h('button', { class: 'btn', onclick: opts }, 'เลือกช่องเสียงให้คลื่น'))); document.body.append(el);
   const g = cv.getContext('2d'), lv = new Float32Array(N); let on = false, id = 0, last = 0, url = '', qk = '', sk = '', pos = 0, dur = 0, live = false, seed = 1, quiet = 0, real = false;
   function level(t) { // ระดับแต่ละแท่ง 0-1 เสียงเบสอยู่กลาง แผ่ออกสองข้าง
-    const b = live ? bins() : null; let any = 0; if (b) for (let i = 1; i < 200; i++) any = Math.max(any, b[i]); if (any > 24) quiet = t; real = !!b && t - quiet < 4000;
+    const b = live ? bins() : null; let any = 0; if (b) for (let i = 1; i < 200; i++) any = Math.max(any, b[i]); if (any > 24) quiet = t; real = !!b && t - quiet < 4000; cv.dataset.real = real ? '1' : '';
     return (i) => {
       const d = Math.abs(i - (N - 1) / 2) / (N / 2); if (!live) return 0; if (real) { const k = Math.floor(1 + Math.pow(d, 1.7) * 210); return Math.min(1, Math.pow((b[k] + b[k + 1]) / 510, 1.5) * (1 + d * .9)); }
       const s = t / 1000, beat = Math.pow(Math.max(0, Math.sin(s * 6.283 * (.95 + seed * .25))), 6), w = .5 + .5 * Math.sin(i * .9 + s * 2.1 + seed * 9) * Math.sin(i * .37 - s * 3.3), v = .5 + .5 * Math.sin(i * 2.3 + s * 5.2 + seed * 5); return Math.min(1, (.2 + .75 * w * v + .42 * beat * (1 - d)) * (1 - d * .5));
@@ -24,7 +24,7 @@ export function clockStage({ close, bins }) {
   function tick() { const d = new Date(now()); [...two(d.getHours())].forEach((c, i) => put(H[i], c)); [...two(d.getMinutes())].forEach((c, i) => put(M[i], c)); [...two(d.getSeconds())].forEach((c, i) => put(S[i], c)); put(date, d.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })); }
   const loop = (t) => { id = requestAnimationFrame(loop); tick(); draw(t); };
   return {
-    el, get real() { return real; },
+    el,
     show(v) { if (v === on) return; on = v; el.hidden = !v; cancelAnimationFrame(id); if (v) { quiet = performance.now(); last = performance.now(); tick(); id = requestAnimationFrame(loop); if (!still()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600 }); } },
     play(p, playing) { pos = p; live = playing; put(p0, dur ? clock(p) : ''); },
     draw(st, way) {

@@ -34,7 +34,7 @@ try:
     f=next(x for x in c.frames if 'watch=1' in x.url);ok('ช่องดูจอเห็นนาฬิกาด้วย',f.is_visible('#clock') and f.inner_text('#cks h1')==x[2]);ok('ปุ่มบอกหน้าที่ใช้อยู่',c.get_attribute('#monbig .faces [data-f=clock]','aria-pressed')=='true')
     P(c,'/api/ctl',{'do':'play','on':False});tv.wait_for_timeout(1800);w1=tv.evaluate(WAVE);tv.wait_for_timeout(300);w2=tv.evaluate(WAVE);ok('หยุดเพลงแล้วคลื่นนิ่ง',w1==w2);P(c,'/api/ctl',{'do':'play','on':True});tv.wait_for_timeout(500)
     n=len(tv.evaluate('__log'));P(c,'/api/ctl',{'do':'next'});tv.wait_for_timeout(4500);ok('ข้ามเพลงแล้วชื่อเปลี่ยน',tv.inner_text('#cks h1')==ST(tv)['now']['title']!=x[2] and tv.evaluate('__p.s')==1 and len(tv.evaluate('__log'))==n+1)
-    P(c,'/api/ctl',{'do':'say','text':'อาหารมาแล้ว'});tv.wait_for_timeout(500);ok('ข้อความยังขึ้นทับหน้าได้',tv.is_visible('#say'))
+    P(c,'/api/ctl',{'do':'say','text':'อาหารมาแล้ว'});tv.wait_for_timeout(500);ok('ข้อความยังขึ้นทับหน้าได้',tv.is_visible('#say'));tv.wait_for_selector('#say',state='hidden',timeout=20000)
     # ---- ขนาดจอต่าง ๆ
     tv.evaluate('document.exitFullscreen().catch(()=>{})');tv.wait_for_timeout(600)
     for w,h2 in [(1920,1080),(1366,768),(1280,720),(1024,768)]: tv.set_viewport_size({'width':w,'height':h2});tv.wait_for_timeout(600);x=tv.evaluate(LAY)+tv.evaluate(OVER);ok(f'จอ {w}x{h2} {x}',x=='');shot(tv,f'{w}')
@@ -52,6 +52,10 @@ try:
         if not ST(tv).get('now'): break
         P(c,'/api/ctl',{'do':'next'});tv.wait_for_timeout(3600)
     print(ST(tv).get('now'));shot(tv,'late');ok('ท้ายงานยังจัดวางดี '+tv.evaluate(LAY),tv.evaluate(LAY)=='')
+    # ---- มีช่องเสียงจริง คลื่นต้องมาจากเสียงนั้น
+    ok('ไม่มีช่องเสียงใช้คลื่นจำลอง',tv.evaluate("document.querySelector('#ckv canvas').dataset.real||''")=='');P(c,'/api/add',{'vid':'demoSong003'});tv.wait_for_timeout(500);tv.close()
+    b2=pw.chromium.launch(args=['--no-proxy-server','--no-sandbox','--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']);c2=b2.new_context(viewport={'width':1600,'height':900},locale='th-TH');c2.route('https://www.youtube.com/iframe_api',lambda r:r.fulfill(path='/home/claude/test/yt_fake.js',content_type='text/javascript'));tv=c2.new_page();tv.on('pageerror',lambda e:errs.append(str(e)));tv.goto(L+'/tv');tv.wait_for_timeout(700);tv.click('#begin');tv.wait_for_timeout(1500)
+    tv.mouse.move(500,500);tv.wait_for_timeout(300);tv.click('#ckb .btn:nth-child(2)');tv.wait_for_selector('#opts[open]');tv.wait_for_timeout(800);tv.select_option('#mic',index=1);tv.wait_for_timeout(500);tv.keyboard.press('Escape');tv.wait_for_function("document.querySelector('#ckv canvas').dataset.real==='1'",timeout=15000);ok('เลือกช่องเสียงแล้วคลื่นใช้เสียงจริง',tv.is_visible('#clock') and tv.evaluate(OVER)=='');tv.wait_for_timeout(1000);shot(tv,'real2')
     ph=page(390,844,'/control',has_touch=True,is_mobile=True);ph.click('#nav [data-k=ppl]');ph.wait_for_timeout(600);ph.click('#facebox [data-f=song]');ph.wait_for_timeout(1000);ok('มือถือสลับหน้าได้',not tv.is_visible('#clock') and ph.evaluate('document.documentElement.scrollWidth<=innerWidth'));shot(ph,'phone')
     ok('ไม่มี error '+str(errs[:3]),not errs);b.close()
 finally: a.kill();m.kill()

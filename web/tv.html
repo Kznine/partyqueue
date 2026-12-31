@@ -171,7 +171,7 @@ async function curtain(s) {
 let turning = false, oldW = '', warm = 0, goAt = 0, seen = '', faded = false;
 const eve = MINI ? null : eveStage({ close: () => act(ctl('eveShow', { on: false })), stop: () => act(ctl('eveStop')) }), left = () => (st?.eve?.at || 0) - time();
 const wheel = MINI ? null : wheelStage({ close: () => act(api('/api/wheel/set', { do: 'close' })), again: () => act(api('/api/wheel/set', { do: 'spin', text: st.wheel?.who ? 'both' : st.wheel?.kind })), volume: () => st?.volume ?? 100 }), wheelOn = () => !!wheel && on && !!st?.wheel && !phase();
-const face2 = MINI ? null : clockStage({ close: () => act(ctl('face', { text: '' })), bins: () => { if (!au) return null; au.n.getByteFrequencyData(buf); return buf; } }), clockOn = () => !!face2 && on && st?.face === 'clock' && !phase() && !wheelOn(); let ticking = false;
+const face2 = MINI ? null : clockStage({ close: () => act(ctl('face', { text: '' })), bins: () => { if (!au) return null; au.n.getByteFrequencyData(buf); return buf; }, opts: openOpts }), clockOn = () => !!face2 && on && st?.face === 'clock' && !phase() && !wheelOn(); let ticking = false;
 function phase() {
   const e = st?.eve; if (MINI || !on || !e?.at || e.show === 'off') return ''; const l = left(); if (st.wheel && !e.live && !e.arm && l > 90000) return '';
   if (e.live && st.now?.byId === 'nye') return 'go'; if (l <= 0) return l > -60000 ? 'go' : ''; return l <= 10000 ? 'ten' : l <= 60000 || e.show === 'on' || e.arm ? 'wait' : '';
