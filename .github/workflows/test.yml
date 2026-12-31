@@ -75,4 +75,4 @@ jobs:
           sudo mkdir -p /home/claude && sudo ln -s "$PWD" /home/claude/app && sudo ln -s "$PWD/tests" /home/claude/test
           go build -o /tmp/new . && git worktree add -q /tmp/old v1.26 && (cd /tmp/old && go build -o /tmp/oldkq .)
           pip install playwright pillow && playwright install --with-deps chromium
-          for i in 1 2; do KQ=/tmp/oldkq python3 tests/load.py old; KQ=/tmp/new python3 tests/load.py new; KQ=/tmp/new python3 tests/load.py lite lite; done
+          for i in 1 2; do KQ=/tmp/oldkq python3 tests/load.py old; KQ=/tmp/new python3 tests/load.py new; KQ=/tmp/new python3 tests/load.py lite lite; KQ=/tmp/new python3 tests/load.py queue; done

@@ -133,6 +133,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 #monbig{width:min(1180px,96vw,calc((92vh - 170px)*16/9));max-width:none}#monbig .head{margin:0}
 #pvo>.mon{display:none}#pvo #monup{display:none}#pvo.see{display:block;padding:0}#pvo.see>.mon{display:block;position:absolute;inset:0;border-radius:0}#pvo.see .mbox{height:100%;aspect-ratio:auto}#pvo.see .mst{position:absolute;left:8px;bottom:8px;padding:4px 10px;border-radius:12px;background:rgba(12,2,34,.78);font-size:13px;max-width:calc(100% - 16px)}#pvo.see>p{display:none}#pvo.see>.go{position:absolute;right:8px;top:8px;min-height:36px;padding:0 14px;font-size:14px}#pvo.see #monup{display:grid;position:absolute;left:8px;top:8px;width:36px;height:36px;background:rgba(12,2,34,.78)}#pvo[hidden]{display:none!important}
 #netcard{max-width:640px}#sparel{gap:6px;max-height:300px;overflow:auto}#sparel:empty{display:none}.sparei{display:flex;gap:6px;align-items:center}.sparei .cut{flex:1;font-weight:500}
+.calm .bg i,.calm .eq i{animation:none!important}
 #facebox{gap:8px;margin-bottom:16px;max-width:420px}
 </style>
 </head>
@@ -215,7 +216,8 @@ const timeB = tog('clock', 'จบงาน', () => st.stopAfter || st.stopAt, a
 const fill = (e) => e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min || 1) * 100 + '%'), seek = $('#seek'), vol = $('#vol');
 seek.oninput = () => { seeking = true; fill(seek); $('#p0').textContent = clock(seek.value); }; seek.onchange = () => { act(ctl('seek', { value: +seek.value })).finally(() => setTimeout(() => { seeking = false; }, 300)); };
 let vt; const setVol = () => { voling = Date.now(); fill(vol); clearTimeout(vt); vt = setTimeout(() => act(ctl('volume', { value: +vol.value })), 90); }; vol.oninput = setVol;
-function frame() { requestAnimationFrame(frame); if (!st?.now || seeking) return; const p = position(); if (FULL) app.frame(p); seek.value = p; seek.style.setProperty('--v', Math.min(100, p / (seek.max || 1) * 100) + '%'); const t = clock(p); if ($('#p0').textContent !== t) { $('#p0').textContent = t; follow(p); } } frame();
+let drew = 0;
+function frame(at = 0) { requestAnimationFrame(frame); if (!st?.now || seeking || live.lite && view !== 'np' && at - drew < 240) return; drew = at; const p = position(); if (FULL) app.frame(p); seek.value = p; seek.style.setProperty('--v', Math.min(100, p / (seek.max || 1) * 100) + '%'); const t = clock(p); if ($('#p0').textContent !== t) { $('#p0').textContent = t; follow(p); } } frame();
 $('#alts').onclick = () => act(ctl('vocalnext'));
 let artV = null, playing = null;
 function player() {
@@ -345,7 +347,9 @@ const wheelPage = (() => {
 })();
 // ---- ช่องดูจอทีวี: ช่องเล็กในแอปอยู่ตรงวิดีโอ กดขยายหรือเปิดจากหน้าคนในงานได้
 const monB = monitor(), monS = monitor(), bigMon = () => { $('#monbig').showModal(); monDraw(); };
-function monDraw() { const tv = bigTV(), open = $('#monbig').open; monB.el.hidden = !tv; $('#monopen').hidden = tv; monB.run(open && tv && !document.hidden); monS.run(FULL && tv && !open && !document.hidden); }
+// ทีวีมักเป็นจอที่สองของคอมเครื่องเดียวกัน หน้าควบคุมจึงวาดน้อยลงระหว่างทีวีเล่น ให้เครื่องเหลือแรงกับวิดีโอ
+const monSmall = () => bigTV() && st.lite !== 'on';
+function monDraw() { const tv = bigTV(), open = $('#monbig').open; live.lite = tv; document.body.classList.toggle('calm', tv); window.kqPace = open ? 120 : 400; monB.el.hidden = !tv; $('#monopen').hidden = tv; monB.run(open && tv && !document.hidden); monS.run(FULL && monSmall() && !open && !document.hidden); }
 const faces = () => { const e = h('div', { class: 'seg faces', role: 'group', 'aria-label': 'หน้าบนจอทีวี' }, [['', 'หน้าเพลง', 'sing'], ['clock', 'หน้านาฬิกา', 'clock']].map(([k, t, i]) => h('button', { type: 'button', class: 'btn sm', 'data-f': k || 'song', onclick: () => act(ctl('face', { text: k })) }, icon(i, 19), t))); e.draw = () => { for (const b of e.children) { const on = b.dataset.f === (st.face || 'song'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } }; return e; }, faceSeg = [faces(), faces()];
 $('#monhold').before(faceSeg[0]); $('#v-ppl>h2').after(h('div', { class: 'set', id: 'facebox' }, h('b', {}, 'หน้าบนจอทีวี'), faceSeg[1]));
 // ---- เน็ตช้า: ย่อวิดีโอ และเพลงสำรองจากไฟล์ในเครื่อง
@@ -520,7 +524,7 @@ const app = FULL ? (() => {
     requestAnimationFrame(place);
   }
   function over() {
-    const on = local(), o = $('#pvo'); o.hidden = on; o.classList.toggle('see', bigTV()); if (on) return;
+    const on = local(), o = $('#pvo'); o.hidden = on; o.classList.toggle('see', monSmall()); if (on) return;
     $('#pvo>p').textContent = !st?.now ? 'เพิ่มเพลงแล้วเล่นที่นี่ได้เลย' : free() ? (dead && !st.tv.startsWith('mini-') ? 'จอทีวีไม่ตอบ' : 'พร้อมเล่น') : 'กำลังเล่นบนจอทีวี'; $('#pvo>.go').hidden = !st?.now;
   }
   $('#pvo').prepend(monS.el); $('#pvo').append(h('button', { class: 'ic', id: 'monup', 'aria-label': 'ขยายจอทีวี', title: 'ขยายจอทีวี', onclick: bigMon }, icon('full', 19)));

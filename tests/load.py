@@ -19,6 +19,8 @@ try:
     def page(url):
         c=b.new_context(viewport={'width':1920,'height':1080},locale='th-TH');c.route('https://www.youtube.com/iframe_api',lambda r:r.fulfill(path='/home/claude/test/yt_fake.js',content_type='text/javascript'));p=c.new_page();p.goto(L+url);p.wait_for_timeout(700);return p
     tv=page('/tv');tv.click('#begin');tv.wait_for_timeout(900);P=lambda u,d:tv.evaluate('([u,d])=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}).then(r=>r.json())',[u,d]);P('/api/add',{'vid':'demoSong000'});P('/api/ctl',{'do':'fest','on':True})
+    if sys.argv[1]=='queue':
+        for i in range(170): P('/api/add',{'vid':'manySong%03d'%i})
     if len(sys.argv)>2: P('/api/ctl',{'do':sys.argv[2],'on':True})
     tv.wait_for_timeout(5000);FPS="new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t>8000?r(n/8):requestAnimationFrame(f)};f()})"
     c0=cpu();f=tv.evaluate(FPS);print('LOAD',sys.argv[1],'ทีวีอย่างเดียว','fps',round(f,1),'cpu',round((cpu()-c0)/8,2),flush=True)
