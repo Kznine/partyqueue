@@ -132,6 +132,7 @@ dialog form{display:flex;flex-direction:column;gap:14px}@keyframes pop{from{tran
 .mon{position:relative;border-radius:18px;overflow:hidden;background:#0B0716}.mbox{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}.mon iframe{position:absolute;left:50%;top:50%;border:0;transform-origin:center;pointer-events:none;background:#120833;max-width:none}.mst{padding:8px 14px;font-size:15px;color:#fff;display:flex;align-items:center;gap:8px;text-align:start}.mst::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#C9B8E6}.mon[data-k=ok] .mst::before{background:#3DDC97}.mon[data-k=bad] .mst::before{background:#FFB020}
 #monbig{width:min(1180px,96vw,calc((92vh - 170px)*16/9));max-width:none}#monbig .head{margin:0}
 #pvo>.mon{display:none}#pvo #monup{display:none}#pvo.see{display:block;padding:0}#pvo.see>.mon{display:block;position:absolute;inset:0;border-radius:0}#pvo.see .mbox{height:100%;aspect-ratio:auto}#pvo.see .mst{position:absolute;left:8px;bottom:8px;padding:4px 10px;border-radius:12px;background:rgba(12,2,34,.78);font-size:13px;max-width:calc(100% - 16px)}#pvo.see>p{display:none}#pvo.see>.go{position:absolute;right:8px;top:8px;min-height:36px;padding:0 14px;font-size:14px}#pvo.see #monup{display:grid;position:absolute;left:8px;top:8px;width:36px;height:36px;background:rgba(12,2,34,.78)}#pvo[hidden]{display:none!important}
+#facebox{gap:8px;margin-bottom:16px;max-width:420px}
 </style>
 </head>
 <body>
@@ -298,7 +299,7 @@ addEventListener('keydown', (e) => { if (!tm || $('#v-ly').hidden || e.ctrlKey |
 addEventListener('keyup', (e) => { if (tm && e.code === 'Space' && !$('#v-ly').hidden) e.preventDefault(); }, true);
 
 // ---- คนในงาน
-const locks = [sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v })), sw('ธีมปีใหม่', festOn, (v) => ctl('fest', { on: v }))]; locks.forEach((s) => { s.style.width = '100%'; }); $('#locks').append(...locks);
+const locks = [sw('ให้แขกสลับคิวได้', () => !st.lockMove, (v) => ctl('lockMove', { on: !v })), sw('เปิดรับเพลงจากแขก', () => !st.lockAdd, (v) => ctl('lockAdd', { on: !v })), sw('ธีมปีใหม่', festOn, (v) => ctl('fest', { on: v })), sw('หน้านาฬิกาบนทีวี', () => st.face === 'clock', (v) => ctl('face', { text: v ? 'clock' : '' }))]; locks.forEach((s) => { s.style.width = '100%'; }); $('#locks').append(...locks);
 // นับถอยหลังปีใหม่เต็มจอ และเพลงที่เริ่มเองตอนเที่ยงคืน
 const EVE = { vid: 'YHfvQHFZ9-U', title: 'พรปีใหม่', channel: 'เบิร์ด ธงไชย' }, bigTV = () => !!st?.tv && !st.tv.startsWith('mini-');
 const openTV = () => api('/api/open', { page: 'tv' }).then(() => toast('กด "เริ่มปาร์ตี้" บนจอทีวีก่อน แล้วกลับมากดอีกครั้ง', 7000), () => toast('เปิดจอทีวีที่คอมเครื่องหลักก่อน แล้วกดอีกครั้ง', 6000));
@@ -344,6 +345,8 @@ const wheelPage = (() => {
 // ---- ช่องดูจอทีวี: ช่องเล็กในแอปอยู่ตรงวิดีโอ กดขยายหรือเปิดจากหน้าคนในงานได้
 const monB = monitor(), monS = monitor(), bigMon = () => { $('#monbig').showModal(); monDraw(); };
 function monDraw() { const tv = bigTV(), open = $('#monbig').open; monB.el.hidden = !tv; $('#monopen').hidden = tv; monB.run(open && tv && !document.hidden); monS.run(FULL && tv && !open && !document.hidden); }
+const faces = () => { const e = h('div', { class: 'seg faces', role: 'group', 'aria-label': 'หน้าบนจอทีวี' }, [['', 'หน้าเพลง', 'sing'], ['clock', 'หน้านาฬิกา', 'clock']].map(([k, t, i]) => h('button', { type: 'button', class: 'btn sm', 'data-f': k || 'song', onclick: () => act(ctl('face', { text: k })) }, icon(i, 19), t))); e.draw = () => { for (const b of e.children) { const on = b.dataset.f === (st.face || 'song'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } }; return e; }, faceSeg = [faces(), faces()];
+$('#monhold').before(faceSeg[0]); $('#v-ppl>h2').after(h('div', { class: 'set', id: 'facebox' }, h('b', {}, 'หน้าบนจอทีวี'), faceSeg[1]));
 $('#monhold').append(monB.el); $('#monopen').onclick = () => { $('#monbig').close(); act(openTV()); }; $('#monbig').addEventListener('close', monDraw); document.addEventListener('visibilitychange', () => st && monDraw());
 $('#v-ppl>h2').after(h('button', { class: 'btn', id: 'tomon', style: 'margin:0 8px 16px 0', onclick: bigMon }, icon('tv', 22), 'ดูจอทีวี'));
 if (!FULL) $('#v-ppl>h2').after(h('button', { class: 'btn go', id: 'towheel', style: 'margin:0 8px 16px 0', onclick: () => go('wheel') }, icon('wheel', 22), 'เปิดวงล้อปาร์ตี้'));
@@ -551,7 +554,7 @@ addEventListener('keydown', (e) => {
   else if (!range && st.now && (c === 'ArrowLeft' || c === 'ArrowRight')) hit(() => act(ctl('seek', { value: Math.max(0, position() + (c === 'ArrowLeft' ? -10 : 10)) }))); else if (!range && (c === 'ArrowUp' || c === 'ArrowDown') && e.target === document.body) hit(() => { vol.value = +vol.value + (c === 'ArrowUp' ? 5 : -5); setVol(); });
 });
 function draw() {
-  pub(); player(); queue(); tmDraw(); if (FULL) app.draw(); locks.forEach((s) => s.draw()); eves.forEach((e) => e.draw()); wheelPage.sync(); monDraw(); search.sync(st); tint(bg, st.now?.vid); $('#newv').hidden = !st.newVer; $('#newv p').textContent = `มีรุ่นใหม่ ${st.newVer}`;
+  pub(); player(); queue(); tmDraw(); if (FULL) app.draw(); locks.forEach((s) => s.draw()); eves.forEach((e) => e.draw()); wheelPage.sync(); monDraw(); faceSeg.forEach((e) => e.draw()); search.sync(st); tint(bg, st.now?.vid); $('#newv').hidden = !st.newVer; $('#newv p').textContent = `มีรุ่นใหม่ ${st.newVer}`;
   const k = (st.now?.key || '') + st.lyricsRev + st.vocalOn + st.alt; if (k !== lyKey) { const song = lyKey.slice(0, 12) !== k.slice(0, 12); lyKey = k; loadLyrics().then((l) => { if (k === lyKey) { ly = l; lyrics(); tmDraw(); if (FULL) app.lyrics(); } }); if (song && view === 'hist') shelves(); }
 }
 connect({ state(s) { st = s; draw(); }, toast({ text }) { toast(text); } }); let was = ''; try { was = FULL ? sessionStorage.getItem('kq-view') || '' : ''; } catch {} go(FULL ? (was && was !== 'list' ? was : 'home') : PANEL ? 'q' : 'find'); if (FULL) { shelves(); app.start(); }

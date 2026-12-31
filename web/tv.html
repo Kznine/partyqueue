@@ -86,6 +86,7 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 <script src="/assets/qrcode.js"></script>
 <script type="module">
 import { doorWay, fixDoor, $, h, icon, api, act, live, connect, clock, face, setMode, modeButton, backdrop, tint, queueList, upRow, lyricRoll, smoothClock, lyricClock, loadLyrics, hostOnly, qr, nye, festOn, sw, ctl, still, toast, position } from '/assets/app.js';
+import { clockStage } from '/assets/clock.js';
 import { wheelStage } from '/assets/wheel.js';
 import { now as time, eveStage, warmSound, score } from '/assets/eve.js';
 const MINI = new URLSearchParams(location.search).get('mini') === '1'; document.body.classList.toggle('mini', MINI);
@@ -103,7 +104,7 @@ const nextB = h('button', { class: 'btn', onclick: () => act(ctl('next')) }, ico
 const mode = modeButton(() => st?.mode || 'dark', (m) => { st.mode = m; act(ctl('mode', { text: m })); });
 const sws = [sw('เสียงนักร้อง', () => st.vocalOn, (v) => ctl('vocal', { on: v })), sw('แสงตามเพลง', () => st.lightOn, (v) => ctl('light', { on: v })), sw('เนื้อร้อง', () => st.lyricsOn, (v) => ctl('lyrics', { on: v }))];
 const ib = (n, l, f) => h('button', { class: 'ic', 'aria-label': l, onclick: f }, icon(n));
-$('#dock').append(playB, nextB, h('div', { style: 'flex:1' }), ...sws, mode, ib('gear', 'ตั้งค่าแสงตามเสียง', openOpts), ib('full', 'เต็มจอ', full));
+$('#dock').append(playB, nextB, h('div', { style: 'flex:1' }), ...sws, mode, ib('clock', 'หน้านาฬิกา', () => act(ctl('face', { text: 'clock' }))), ib('gear', 'ตั้งค่าแสงตามเสียง', openOpts), ib('full', 'เต็มจอ', full));
 function full() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); }
 const anyNet = sw('แขกใช้เน็ตไหนก็เข้าได้', () => st?.public, (v) => api('/api/settings/set', { do: 'public', on: v })); anyNet.style.cssText = 'width:100%;font-size:20px'; $('#net').append(anyNet); const doorB = ['#scan>div:last-child', '#big'].map((x) => { const b = fixDoor(); b.classList.add('sm'); b.style.marginTop = '8px'; b.hidden = true; $(x).append(b); return b; });
 let idleT; const wake = () => { document.body.classList.remove('quiet'); clearTimeout(idleT); idleT = setTimeout(() => { if (on && !$('#dock').matches(':focus-within')) document.body.classList.add('quiet'); }, 5000); };
@@ -170,6 +171,7 @@ async function curtain(s) {
 let turning = false, oldW = '', warm = 0, goAt = 0, seen = '', faded = false;
 const eve = MINI ? null : eveStage({ close: () => act(ctl('eveShow', { on: false })), stop: () => act(ctl('eveStop')) }), left = () => (st?.eve?.at || 0) - time();
 const wheel = MINI ? null : wheelStage({ close: () => act(api('/api/wheel/set', { do: 'close' })), again: () => act(api('/api/wheel/set', { do: 'spin', text: st.wheel?.who ? 'both' : st.wheel?.kind })), volume: () => st?.volume ?? 100 }), wheelOn = () => !!wheel && on && !!st?.wheel && !phase();
+const face2 = MINI ? null : clockStage({ close: () => act(ctl('face', { text: '' })), bins: () => { if (!au) return null; au.n.getByteFrequencyData(buf); return buf; } }), clockOn = () => !!face2 && on && st?.face === 'clock' && !phase() && !wheelOn(); let ticking = false;
 function phase() {
   const e = st?.eve; if (MINI || !on || !e?.at || e.show === 'off') return ''; const l = left(); if (st.wheel && !e.live && !e.arm && l > 90000) return '';
   if (e.live && st.now?.byId === 'nye') return 'go'; if (l <= 0) return l > -60000 ? 'go' : ''; return l <= 10000 ? 'ten' : l <= 60000 || e.show === 'on' || e.arm ? 'wait' : '';
@@ -178,8 +180,9 @@ const loud = () => { const l = left(); return st.eve?.at && !st.eve.off && l > 1
 function goEve() { warm = 0; goAt = performance.now(); hush(); player.unMute(); player.setVolume(st.volume); if (player.getCurrentTime() > 1) player.seekTo(0, true); player.playVideo(); }
 setInterval(() => {
   if (!st) return; if (!on && st.wheel) oldW = st.wheel.id; const w = wheelOn(); if (w !== turning) { turning = w; document.body.classList.toggle('wheel', w); live.cover = w; fit(); } wheel?.show(w ? st.wheel : null, st.wheel?.id === oldW);
+  const c = clockOn(); if (c !== ticking) { ticking = c; document.body.classList.toggle('clock', c); face2.show(c); fit(); if (!c) live.cover = w; }
   const p = phase(); if (p !== seen) { if (p && !seen) { const v = $('#video'); v.style.transition = 'none'; fit(); v.offsetWidth; v.style.transition = ''; } seen = p; fit(); }
-  eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (!on || !ready || WATCH) return;
+  eve?.show(p, { at: st.eve?.at, song: st.now, mine: st.now?.byId === 'nye', tryout: st.eve?.try, u: st.url, volume: st.volume }); if (c) live.cover = true; if (!on || !ready || WATCH) return;
   const l = left(), f = loud() !== st.volume; if (f || faded) { faded = f; if (!warm) player.setVolume(loud()); }
   score(st.eve?.at && (st.eve.try || !st.eve.off) && l < 15000 ? l : null, st.volume);
   if (warm === 1 && player.getPlayerState() === 1 && player.getCurrentTime() > .25) { warm = 2; player.pauseVideo(); player.seekTo(0, true); }
@@ -197,6 +200,7 @@ function fit() {
   if (MINI) return;
   const p = phase(); if (p) { const v = $('#video'), r = st.ratio || 16 / 9, go = p === 'go', w = go ? Math.min(innerWidth * .7, innerHeight * .6 * r) : Math.min(Math.max(356, Math.min(560, innerWidth * .24)), innerHeight * .4 * r), hh = w / r, right = go ? (innerWidth - w) / 2 : innerWidth * .03; Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(hh) + 'px', left: Math.round(innerWidth - right - w) + 'px', top: Math.round(go ? innerHeight * .275 : innerHeight * .955 - 34 - hh) + 'px' }); return; }
   if (wheelOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .36, innerHeight * .4 * r)); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: Math.round(innerHeight * .96 - w / r) + 'px' }); return; }
+  if (clockOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .3, innerHeight * .36 * r)), t = Math.round(innerHeight * .96 - w / r); face2.el.style.setProperty('--w', Math.round(Math.max(w, innerWidth * .28)) + 'px'); face2.el.style.setProperty('--b', st.now ? Math.round(innerHeight - t + innerHeight * .025) + 'px' : '4vh'); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: t + 'px' }); return; }
   $('#video').style.left = $('#video').style.top = '';
   const t = $('#top'), v = $('#video'), r = st?.ratio || 16 / 9; if (!t.clientWidth) return; const small = innerWidth <= 1000, big = $('#stage').classList.contains('nolyr');
   const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r));
@@ -213,7 +217,7 @@ function draw() {
   $('#start').hidden = on; $('#idle').hidden = !on || !!now; $('#stage').hidden = !now;
   if (st.url !== lastUrl) { lastUrl = st.url; $('#scan>div').replaceChildren(qr(st.url)); $('#big>div').replaceChildren(qr(st.url)); }
   const net = st.pub === 'on', [way, more, shut] = doorWay(st), fix = st.door && !net && st.vpn !== 'only' && st.door !== 'all'; $('#big p').textContent = net ? 'ใช้เน็ตไหนก็เข้าได้' : 'หรือพิมพ์ ' + st.url.replace('http://', ''); $('#big p:last-of-type').textContent = more; $('#scan .sub').textContent = way; for (const x of ['#scan>div', '#big>div']) $(x).style.opacity = shut ? .25 : 1; doorB.forEach((b) => { b.hidden = !fix; }); anyNet.draw();
-  playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 20), st.playing ? 'หยุด' : 'เล่น'); sws.forEach((s) => s.draw());
+  if (ticking) fit(); face2?.draw(st, way); playB.replaceChildren(icon(st.playing ? 'pause' : 'play', 20), st.playing ? 'หยุด' : 'เล่น'); sws.forEach((s) => s.draw());
   $('#count').textContent = st.queue.length + ' เพลง'; $('#empty').hidden = st.queue.length > 0 || !!st.up; $('#up').replaceChildren(...(st.up && !st.queue.length ? [upRow(st.up)] : [])); if (now) list.render(st.queue);
   tint(bg, now?.vid); $('#stage').classList.toggle('nolyr', !st.lyricsOn || ['none', 'loading'].includes(ly.status) || ly.key !== now?.key);
   if (now) { $('#title').textContent = now.title; $('#artist').textContent = now.channel; $('#singer').replaceChildren(face(now.by, now.byId, 38), now.byId === 'auto' ? 'เล่นอัตโนมัติ' : now.byId === 'nye' ? now.by : `${now.by} กำลังร้อง`); $('#time').lastElementChild.textContent = now.dur ? clock(now.dur) : ''; }
@@ -257,7 +261,8 @@ const pulse = bg.firstChild, glow = $('#glow');
 function frame() {
   requestAnimationFrame(frame); meter(); const b = sound(); level += (b - level) * .4;
   pulse.style.transform = `scale(${1 + level * .1})`; glow.style.transform = `scale(${1 + level * .09})`; glow.style.opacity = st?.lightOn ? .3 + level * .5 : 0;
-  if (!st?.now || !on) return; const p = !busy && ready ? tidy(player.getCurrentTime?.() || 0, player.getPlayerState?.() === 1) : 0;
+  if (!st?.now || !on) { face2?.play(0, false); return; } const p = !busy && ready ? tidy(player.getCurrentTime?.() || 0, player.getPlayerState?.() === 1) : 0;
+  if (ticking) { face2.play(p, !busy && ready && player.getPlayerState?.() === 1); return; }
   $('#time').firstElementChild.textContent = clock(p); $('#time i').style.width = st.now.dur ? Math.min(100, p / st.now.dur * 100) + '%' : 0;
   if (!st.lyricsOn || ly.key !== st.now.key) return;
   if (ly.status === 'plain') { const n = ly.lines.length, i = Math.max(0, Math.min(n - 4, Math.floor(p / (st.now.dur || 240) * n) - 1)); if (i !== shown) { shown = i; $('#plain').textContent = ly.lines.slice(i, i + 4).map((l) => l.text).join('\n'); } return; }
