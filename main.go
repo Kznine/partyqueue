@@ -93,6 +93,7 @@ type State struct {
 	Eve       Eve      `json:"eve"`
 	Wheel     *Wheel   `json:"wheel,omitempty"`
 	Saver     string   `json:"saver"` // ย่อวิดีโอให้ใช้เน็ตน้อย: on, off หรือว่าง = เปิดเองเมื่อเน็ตช้า
+	Lite      string   `json:"lite"`  // ลดเอฟเฟกต์บนจอทีวี: on, off หรือว่าง = เปิดเองเมื่อเครื่องวาดไม่ทัน
 	Slow      bool     `json:"slow"`  // พบว่าเน็ตช้าตั้งแต่เปิดโปรแกรมรอบนี้
 	Net       *NetNote `json:"net,omitempty"`
 	SpareN    int      `json:"spareN"` // จำนวนเพลงสำรอง รายชื่ออยู่ที่ /api/spare เพราะแขกไม่ต้องใช้
@@ -1079,6 +1080,8 @@ func (a *App) control(c *ctx) (any, error) {
 		a.st.Face = in.Text
 	case "saver":
 		a.st.Saver = map[bool]string{true: "on", false: "off"}[in.On]
+	case "lite":
+		a.st.Lite = map[bool]string{true: "on", false: "off"}[in.On]
 	case "spare": // เล่นเพลงสำรองเลย หรือกลับไปเพลงในคิว จอทีวีเป็นคนทำ
 		if !in.On {
 			a.st.Net = nil
@@ -1159,6 +1162,11 @@ func (a *App) playingVIDLocked() string {
 // tvLook สภาพจอทีวีล่าสุด ให้ช่องดูจอในหน้าควบคุมถาม
 type tvLook struct {
 	w, h, ps int
+	q        string
+	ahead    float64
+	fps      int
+	hits     int
+	lite     bool
 	hid      bool
 	at       time.Time
 }
@@ -1170,7 +1178,7 @@ func (a *App) tvSee(*ctx) (any, error) {
 	if l := a.look; !l.at.IsZero() && a.st.TV != "" {
 		seen = time.Since(l.at).Milliseconds()
 	}
-	return map[string]any{"w": a.look.w, "h": a.look.h, "ps": a.look.ps, "hid": a.look.hid, "seen": seen}, nil
+	return map[string]any{"w": a.look.w, "h": a.look.h, "ps": a.look.ps, "hid": a.look.hid, "seen": seen, "q": a.look.q, "ahead": a.look.ahead, "fps": a.look.fps, "hits": a.look.hits, "lite": a.look.lite}, nil
 }
 
 func (a *App) tvReport(c *ctx) (any, error) {
@@ -1182,6 +1190,10 @@ func (a *App) tvReport(c *ctx) (any, error) {
 		Code        int
 		Playing     bool
 		W, H, PS    int
+		FPS, Hits   int
+		Q           string
+		Ahead       float64
+		Lite        bool
 		Hid         bool
 	}
 	if err := c.body(&in); err != nil {
@@ -1191,7 +1203,7 @@ func (a *App) tvReport(c *ctx) (any, error) {
 	defer a.mu.Unlock()
 	if in.Do == "look" {
 		if in.TV == a.st.TV {
-			a.look = tvLook{min(max(in.W, 0), 10000), min(max(in.H, 0), 10000), in.PS, in.Hid, time.Now()}
+			a.look = tvLook{min(max(in.W, 0), 10000), min(max(in.H, 0), 10000), in.PS, cleanText(in.Q, 20), in.Ahead, in.FPS, in.Hits, in.Lite, in.Hid, time.Now()}
 		}
 		return nil, nil
 	}

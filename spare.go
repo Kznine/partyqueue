@@ -162,7 +162,7 @@ func (a *App) netTest(c *ctx) (any, error) {
 	return map[string]any{"ok": res.StatusCode < 500, "ms": time.Since(t).Milliseconds()}, nil
 }
 
-// netNoteLocked จอทีวีรายงานเรื่องเน็ต ค้างสองครั้งในสิบนาทีจึงย่อวิดีโอให้เอง เว้นแต่เจ้าของงานปิดไว้
+// netNoteLocked จอทีวีรายงานเรื่องเน็ต ค้างสองครั้งในสิบนาทีจึงลดความละเอียดให้เอง เว้นแต่เจ้าของงานปิดไว้
 func (a *App) netNoteLocked(kind, song string) {
 	was := ""
 	if a.st.Net != nil {
@@ -183,7 +183,7 @@ func (a *App) netNoteLocked(kind, song string) {
 		a.slowAt = now
 		if a.st.Saver == "" && !a.st.Slow && !old.IsZero() && now.Sub(old) < 10*time.Minute {
 			a.st.Slow = true
-			a.toastLocked("เน็ตช้า ย่อวิดีโอบนทีวีให้ใช้เน็ตน้อยลงแล้ว")
+			a.toastLocked("เน็ตช้า ลดความละเอียดวิดีโอบนทีวีให้แล้ว")
 		}
 	}
 	if was != "spare" && kind == "spare" {

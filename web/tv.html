@@ -58,6 +58,8 @@ dialog{border:0;border-radius:32px;padding:28px;width:min(480px,92vw);background
 .mini main,.mini #top,.mini #video{display:block!important;position:absolute;inset:0;width:100%!important;height:100%!important}.mini #screen{border-radius:0}
 @media(max-width:1000px){#stage{height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr)}#top{flex-wrap:wrap}#words{min-height:260px}#dock{flex-wrap:wrap}#idle{position:static;min-height:100dvh;flex-direction:column}}
 :root[data-fest=ny] #start{background:linear-gradient(135deg,#FFF0CF,#FFE1D6 48%,#F6DCEB)}:root[data-fest=ny][data-mode=dark] #start{background:linear-gradient(135deg,#0B1236,#1B1040 52%,#3A0C22)}
+/* แสงพื้นหลังบนทีวีอยู่นิ่ง เหลือขยับตามจังหวะเพลงอย่างเดียว การ์ดจอจะได้ว่างให้วิดีโอ */
+.bg i{animation:none!important}.lite .bg>div,.lite #glow{will-change:auto;transform:none!important}.lite #glow{display:none}.lite #screen{border-radius:0}
 .watch{pointer-events:none;overflow:hidden}.watch #screen img{width:100%;height:100%;object-fit:cover;display:block}.watch #screen p{position:absolute;left:18px;top:16px;padding:6px 14px;border-radius:14px;background:rgba(20,5,40,.7);color:#fff;font-size:18px}
 </style>
 </head>
@@ -97,7 +99,9 @@ live.plain = MINI; live.lights = true; const bg = backdrop(); if (!MINI) { $('#s
 const id = (MINI ? 'mini-' : '') + Math.random().toString(36).slice(2, 12);
 let st = null, on = false, player = null, ready = false, key = '', vid = '', quietUntil = 0, busy = false, resume = 0;
 const aud = new Audio(); aud.preload = 'auto'; let spare = null, spares = { songs: [], nye: '' }, sparesRev = -1, pile = [], slow = 0, calm = 0, dead = false, netOK = null, probed = -99999, probing = null, held = 0, tuneBad = false, spareBad = -99999;
-const saving = () => st?.saver === 'on' || st?.saver !== 'off' && !!st?.slow; // วิดีโอเล็ก YouTube จึงเลือกความละเอียดต่ำเอง
+const saving = () => st?.saver === 'on' || st?.saver !== 'off' && !!st?.slow; // ตัวเล่นเล็กลง YouTube จึงเลือกความละเอียดต่ำเอง
+let cc = '', hits = [], fps = 60, ease = false; // hits = เวลาที่วิดีโอค้าง, ease = เครื่องวาดไม่ทัน
+const lite = () => st?.lite === 'on' || st?.lite !== 'off' && (ease || !!st?.slow);
 let ly = { status: 'none' }, lc = null, lyKey = '', shown = -1, level = 0;
 const report = (d, x = {}) => WATCH ? Promise.resolve() : api('/api/tv', { do: d, tv: id, key: key || st?.now?.key || '', ...x }).catch(() => {});
 
@@ -131,7 +135,7 @@ $('#begin').onclick = async () => {
   await act(api('/api/tv', { do: 'start', tv: id })); if (!MINI) listen(); draw();
 };
 function change(e) {
-  if (spare) return; if (e.data === 1) try { player.setOption('captions', 'track', {}); } catch {} // มีเนื้อร้องบนจออยู่แล้ว ไม่ต้องขึ้นคำบรรยายซ้อน
+  if (spare) return; if (e.data === 3 && on && !busy && !warm && player.getCurrentTime() > 2) { hits.push(performance.now()); if (hits.length > 60) hits.shift(); } if (e.data === 1 && cc !== vid) try { cc = vid; player.setOption('captions', 'track', {}); } catch {} // มีเนื้อร้องบนจออยู่แล้ว ไม่ต้องขึ้นคำบรรยายซ้อน
   if (!on || busy || warm) return;
   if (e.data === 0) { report('ended'); return; }
   if ((e.data === 1 || e.data === 2) && performance.now() > quietUntil) { const p = e.data === 1; setTimeout(() => { if (performance.now() > quietUntil && player.getPlayerState() === e.data && p !== st.playing) report('playing', { playing: p }); }, 450); }
@@ -155,7 +159,7 @@ async function sync() {
   const ps = player.getPlayerState(); if (st.playing && (ps === 2 || ps === 5)) { hush(); player.playVideo(); } if (!st.playing && (ps === 1 || ps === 3)) { hush(); player.pauseVideo(); }
 }
 setInterval(() => { if (on && !busy && (ready && key || spare)) { const t = spare?.kind === 'tune', p = t ? aud.currentTime : Math.max(held, ready ? player.getCurrentTime?.() || 0 : 0); report('tick', { pos: p, dur: t || !ready ? 0 : Math.round(player.getDuration?.() || 0) }); } }, 1000);
-if (!MINI && !WATCH) setInterval(() => { if (on) report('look', { w: innerWidth, h: innerHeight, ps: spare ? (aud.paused ? 2 : 1) : ready ? player.getPlayerState?.() ?? -1 : -1, hid: document.hidden }); }, 2000); // ให้ช่องดูจอในหน้าควบคุมรู้ว่าทีวียังทำงาน
+if (!MINI && !WATCH) setInterval(() => { if (on) report('look', { w: innerWidth, h: innerHeight, ps: spare ? (aud.paused ? 2 : 1) : ready ? player.getPlayerState?.() ?? -1 : -1, ...health(), hid: document.hidden }); }, 2000); // ให้ช่องดูจอในหน้าควบคุมรู้ว่าทีวียังทำงาน
 // ถ้าเบราว์เซอร์ไม่ยอมเริ่มเล่นเอง ลองสั่งซ้ำ แล้วบอกวิธีแก้บนจอ
 let stuck = 0;
 setInterval(() => {
@@ -201,14 +205,20 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (WATC
 addEventListener('pagehide', () => { try { if (on && !MINI && !WATCH && st?.eve?.at && left() < 900000) sessionStorage.setItem('kq-go', '1'); } catch {} }); // โหลดหน้าใหม่ก่อนเที่ยงคืนไม่นาน เริ่มต่อเองไม่ต้องกด
 
 // กรอบวิดีโอเท่าสัดส่วนจริงของคลิป จึงไม่มีแถบดำที่ตัวเล่นเติมเอง
-function fit() {
+// YouTube เลือกความละเอียดตามขนาดตัวเล่น จอใหญ่จึงโหลดไฟล์หนักเกินจำเป็น ให้ตัวเล่นสูงไม่เกินเพดาน แล้วขยายภาพให้เต็มกรอบเดิม
+function cap() {
+  const e = $('#screen').firstElementChild, v = $('#video'); if (!e || WATCH) return; const w = parseFloat(v.style.width), hh = parseFloat(v.style.height), most = Math.max(200, (saving() ? 360 : 720) / (devicePixelRatio || 1)), z = MINI || !(hh > most * 1.05) ? 1 : hh / most, k = z === 1 ? '' : [Math.ceil(w / z), Math.ceil(hh / z), z.toFixed(4)].join();
+  if (e.dataset.z === k) return; e.dataset.z = k; const [a, b, c] = k.split(','); Object.assign(e.style, k ? { width: a + 'px', height: b + 'px', transformOrigin: '0 0', transform: `scale(${c})` } : { width: '100%', height: '100%', transform: '' });
+}
+function fit() { size(); cap(); }
+function size() {
   if (MINI) return;
-  const p = phase(), thin = saving(); if (p) { const v = $('#video'), r = st.ratio || 16 / 9, go = p === 'go', w = thin ? Math.max(200 * r, 356) : go ? Math.min(innerWidth * .7, innerHeight * .6 * r) : Math.min(Math.max(356, Math.min(560, innerWidth * .24)), innerHeight * .4 * r), hh = w / r, right = go ? (innerWidth - w) / 2 : innerWidth * .03; Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(hh) + 'px', left: Math.round(innerWidth - right - w) + 'px', top: Math.round(go ? innerHeight * .275 : innerHeight * .955 - 34 - hh) + 'px' }); return; }
-  if (wheelOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = thin ? Math.max(200 * r, 356) : Math.max(356, Math.min(innerWidth * .36, innerHeight * .4 * r)); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: Math.round(innerHeight * .96 - w / r) + 'px' }); return; }
-  if (clockOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = thin ? Math.max(200 * r, 356) : Math.max(356, Math.min(innerWidth * .3, innerHeight * .36 * r)), t = Math.round(innerHeight * .96 - w / r); face2.el.style.setProperty('--w', Math.round(Math.max(w, innerWidth * .28)) + 'px'); face2.el.style.setProperty('--b', st.now ? Math.round(innerHeight - t + innerHeight * .025) + 'px' : '4vh'); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: t + 'px' }); return; }
+  const p = phase(); if (p) { const v = $('#video'), r = st.ratio || 16 / 9, go = p === 'go', w = go ? Math.min(innerWidth * .7, innerHeight * .6 * r) : Math.min(Math.max(356, Math.min(560, innerWidth * .24)), innerHeight * .4 * r), hh = w / r, right = go ? (innerWidth - w) / 2 : innerWidth * .03; Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(hh) + 'px', left: Math.round(innerWidth - right - w) + 'px', top: Math.round(go ? innerHeight * .275 : innerHeight * .955 - 34 - hh) + 'px' }); return; }
+  if (wheelOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .36, innerHeight * .4 * r)); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: Math.round(innerHeight * .96 - w / r) + 'px' }); return; }
+  if (clockOn()) { const v = $('#video'), r = st.ratio || 16 / 9, w = Math.max(356, Math.min(innerWidth * .3, innerHeight * .36 * r)), t = Math.round(innerHeight * .96 - w / r); face2.el.style.setProperty('--w', Math.round(Math.max(w, innerWidth * .28)) + 'px'); face2.el.style.setProperty('--b', st.now ? Math.round(innerHeight - t + innerHeight * .025) + 'px' : '4vh'); Object.assign(v.style, { aspectRatio: 'auto', width: Math.round(w) + 'px', height: Math.round(w / r) + 'px', left: Math.round(innerWidth * .97 - w) + 'px', top: t + 'px' }); return; }
   $('#video').style.left = $('#video').style.top = '';
   const t = $('#top'), v = $('#video'), r = st?.ratio || 16 / 9; if (!t.clientWidth) return; const small = innerWidth <= 1000, big = $('#stage').classList.contains('nolyr');
-  const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r, thin ? Math.max(200 * r, 356) : 1e9));
+  const W = small || big ? t.clientWidth : t.clientWidth * .57, H = big && !small ? t.clientHeight - $('#info').offsetHeight - 20 : innerHeight * .43, w = Math.max(200, Math.min(W, Math.max(200, H) * r));
   v.style.aspectRatio = 'auto'; v.style.width = Math.round(w) + 'px'; v.style.height = Math.round(w / r) + 'px';
 }
 addEventListener('resize', fit); document.fonts?.ready.then(fit);
@@ -217,6 +227,14 @@ addEventListener('resize', fit); document.fonts?.ready.then(fit);
 const roll = lyricRoll($('#lines')), tidy = smoothClock(); let lastUrl = '', claimed = -9999, took = -9999;
 // ---- เน็ตช้าหรือหลุด: ลองต่อจากจุดเดิม แล้วเล่นไฟล์เสียงสำรองในเครื่องระหว่างรอ
 const shown0 = () => { const n = st.now, t = st.net; if (!n || !t) return n; return t.kind === 'slow' || t.kind === 'ask' ? { ...n, channel: 'เน็ตช้า กำลังโหลดต่อจากจุดเดิม' } : { ...n, title: t.song, channel: n.byId === 'nye' ? '' : 'เน็ตช้า เพลงในคิวรออยู่', by: 'เพลงสำรองในเครื่อง', byId: 'auto', dur: 0, spare: true }; };
+// ตัวเลขที่บอกว่ากระตุกเพราะเน็ต (โหลดล่วงหน้าเหลือน้อย) หรือเพราะเครื่อง (โหลดไว้พอแต่ภาพต่อวินาทีต่ำ)
+function health() {
+  const n = performance.now(); let q = '', ahead = -1; if (ready && !spare) try { q = player.getPlaybackQuality?.() || ''; const d = player.getDuration?.() || 0; if (d) ahead = Math.max(0, (player.getVideoLoadedFraction?.() || 0) * d - player.getCurrentTime()); } catch {}
+  return { q, ahead, fps: Math.round(fps), hits: hits.filter((t) => n - t < 300000).length, lite: lite() };
+}
+let fN = 0, fT = performance.now(), low = 0;
+setInterval(() => { const n = performance.now(), v = fN * 1000 / (n - fT); fN = 0; fT = n; if (document.hidden || WATCH || MINI) { low = 0; return; } fps = v; low = v < 28 ? low + 1 : 0; if (low === 4 && on && !ease && st?.lite !== 'off' && !phase()) { ease = true; draw(); } }, 2000);
+let lastPos = -1, froze = 0;
 function fresh() { slow = calm = held = 0; dead = false; }
 async function probe() { if (probing) return probing; probing = (async () => { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000), r = await fetch('/api/net', { signal: c.signal }); clearTimeout(t); netOK = !!(await r.json()).ok; } catch { netOK = false; } probed = performance.now(); probing = null; return netOK; })(); return probing; }
 const note = (kind, song = '') => report('net', { kind, song });
@@ -242,13 +260,13 @@ setInterval(() => {
   const nye = st.now.byId === 'nye'; if (!nye) tuneBad = false; const s = ready ? player.getPlayerState() : -9; if (nye && st.eve?.arm) return;
   if (s === 1 && !dead) { if (++calm >= 3) { slow = held = 0; netOK = null; if (st.net?.kind === 'slow') note(''); } return; } calm = 0;
   const idle = s === -1 || s === 5 || s === -9; if (s === 0 || s === 2 && !dead) return; if ((slow >= 2 || idle) && old > 5000) probe(); // โฆษณาก็ขึ้นสถานะ -1 จึงนับว่าช้าเมื่อเน็ตหลุดจริงเท่านั้น
-  if (idle && !dead && netOK !== false) return; slow++; const have = spares.songs.length && performance.now() - spareBad > 30000;
+  if (idle && !dead && netOK !== false) return; const at = ready ? player.getCurrentTime?.() || 0 : 0; froze = at === lastPos ? froze + 1 : 0; lastPos = at; slow++; const have = spares.songs.length && performance.now() - spareBad > 30000;
   if (slow === 4 && !st.net) note('slow'); if (nye) { if (slow >= 4 && !tuneBad && !goAt) goSpare('tune'); return; }
   if (have && (netOK === false ? slow >= 4 : slow >= 15)) { goSpare('spare'); return; }
-  if (dead ? netOK && slow % 8 === 0 : s === 3 && netOK && (slow === 25 || slow === 50)) { const n = slow; again(); slow = n; } if (netOK && slow === 80) { report('late'); slow = 0; }
+  if (dead ? netOK && slow % 8 === 0 : s === 3 && netOK && (froze === 25 || froze === 50)) { const n = slow, f = froze; again(); slow = n; froze = f; lastPos = -1; } if (netOK && (dead ? slow : froze) >= 80) { report('late'); slow = froze = 0; } // ยังเดินได้ทีละนิดห้ามโหลดใหม่ จะทิ้งส่วนที่โหลดไว้
 }, 1000);
 function draw() {
-  if (!st) return; if (WATCH) { on = !!st.tv && !st.tv.startsWith('mini-'); document.body.classList.add('quiet'); } setMode(st.mode); mode.draw(); const now = shown0(), other = !WATCH && on && st.tv && st.tv !== id && performance.now() - took > 1500; // เพิ่งกดเริ่ม ข่าวเก่าของจอเดิมอาจยังมาไม่หมด
+  if (!st) return; if (WATCH) { on = !!st.tv && !st.tv.startsWith('mini-'); document.body.classList.add('quiet'); } setMode(st.mode); live.lite = WATCH || lite(); document.body.classList.toggle('lite', live.lite); mode.draw(); const now = shown0(), other = !WATCH && on && st.tv && st.tv !== id && performance.now() - took > 1500; // เพิ่งกดเริ่ม ข่าวเก่าของจอเดิมอาจยังมาไม่หมด
   if (other) { on = false; player?.pauseVideo(); $('#why').textContent = 'ปาร์ตี้เปิดอยู่ที่หน้าจออื่น กดเริ่มเพื่อย้ายมาจอนี้'; }
   if (!WATCH && on && !st.tv && performance.now() - claimed > 3000) { claimed = performance.now(); api('/api/tv', { do: 'start', tv: id }).catch(() => {}); } // โปรแกรมเพิ่งเปิดใหม่
   $('#start').hidden = on; $('#idle').hidden = !on || !!now; $('#stage').hidden = !now;
@@ -296,10 +314,10 @@ function sound() {
 }
 
 // ---- วาดเนื้อร้องทุกเฟรม
-const pulse = bg.firstChild, glow = $('#glow');
+const pulse = bg.firstChild, glow = $('#glow'); let drawn = -1;
 function frame() {
-  requestAnimationFrame(frame); meter(); const b = sound(); level += (b - level) * .4;
-  pulse.style.transform = `scale(${1 + level * .1})`; glow.style.transform = `scale(${1 + level * .09})`; glow.style.opacity = st?.lightOn ? .3 + level * .5 : 0;
+  requestAnimationFrame(frame); fN++; meter(); const b = live.lite ? 0 : sound(); level += (b - level) * .4; if (level < .002) level = 0;
+  if (level !== drawn) { drawn = level; pulse.style.transform = `scale(${1 + level * .1})`; glow.style.transform = `scale(${1 + level * .09})`; glow.style.opacity = .3 + level * .5; } glow.hidden = !st?.lightOn;
   if (!st?.now || !on) { face2?.play(0, false); return; } const p = !busy && ready ? tidy(player.getCurrentTime?.() || 0, player.getPlayerState?.() === 1) : 0;
   if (ticking) { if (spare) { face2.play(0, !aud.paused); return; } face2.play(p, !busy && ready && player.getPlayerState?.() === 1); return; }
   $('#time').firstElementChild.textContent = clock(p); $('#time i').style.width = st.now.dur ? Math.min(100, p / st.now.dur * 100) + '%' : 0;

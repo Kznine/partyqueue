@@ -9,7 +9,7 @@ jobs:
   browser: # ชุดทดสอบเบราว์เซอร์เดิม แยกเครื่องกันจึงรันพร้อมกันได้
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env: { SHOW: "" } # ใส่ 1 เพื่อพิมพ์รูปหน้าจอของ t8 ลง log (t8, t9)
+    env: { SHOW: "1" } # ใส่ 1 เพื่อพิมพ์รูปหน้าจอของ t8 ลง log (t8, t9)
     strategy:
       fail-fast: false
       matrix: { t: [t, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24] }
@@ -62,3 +62,17 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots-windows, path: "win-out/*.png", if-no-files-found: ignore }
+  load: # เทียบภาระวาดจอทีวีกับรุ่นก่อน ดูตัวเลขอย่างเดียว
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, fetch-tags: true }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: |
+          sudo mkdir -p /home/claude && sudo ln -s "$PWD" /home/claude/app && sudo ln -s "$PWD/tests" /home/claude/test
+          go build -o /tmp/new . && git worktree add -q /tmp/old v1.26 && (cd /tmp/old && go build -o /tmp/oldkq .)
+          pip install playwright pillow && playwright install --with-deps chromium
+          for i in 1 2; do KQ=/tmp/oldkq python3 tests/load.py old; KQ=/tmp/new python3 tests/load.py new; KQ=/tmp/new python3 tests/load.py lite lite; done

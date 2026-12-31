@@ -80,7 +80,7 @@ function count() {
 function fireworks() {
   const bg = document.querySelector('.bg'); if (!bg) return null; const c = h('canvas', { class: 'sky' }); bg.append(c); const g = c.getContext('2d'), C = ['#FFD166', '#FF5D73', '#FFF1C9', '#5CD6C8', '#FF9F45'];
   let W, H, z, id = 0, last = 0, next = 0, many = false, P = [], R = []; const dust = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2, s: Math.random() * 6, v: .004 + Math.random() * .01 }));
-  const size = () => { z = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; c.width = W * z; c.height = H * z; g.lineCap = 'round'; if (still()) draw(performance.now()); };
+  const size = () => { z = live.lights ? Math.min(1, 1600 / innerWidth) : Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; c.width = W * z; c.height = H * z; g.lineCap = 'round'; if (still()) draw(performance.now()); };
   const pop = (x, y) => { const col = C[Math.floor(Math.random() * C.length)], n = 80 + Math.random() * 40, k = Math.min(W, 1500) * (.17 + Math.random() * .1); for (let i = 0; i < n; i++) { const a = i / n * 6.283, v = k * (.12 + .88 * Math.sqrt(Math.random())); P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, col: Math.random() < .2 ? '#FFF1C9' : col }); } };
   function lights(t) {
     if (!live.lights) return; const n = Math.max(8, Math.round(W / 74)), y = (x) => 3 + 13 * Math.abs(Math.sin(x / W * Math.PI * Math.round(n / 5))); g.globalAlpha = .55; g.strokeStyle = '#8A6A3A'; g.lineWidth = 1.5; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y(x)); g.stroke();
@@ -96,7 +96,7 @@ function fireworks() {
     }
     lights(t);
   }
-  const loop = (t) => { id = requestAnimationFrame(loop); if (t - last > 30 && !live.cover) draw(t); }; size(); addEventListener('resize', size); if (!still()) id = requestAnimationFrame(loop);
+  const loop = (t) => { id = requestAnimationFrame(loop); if (t - last > (live.lite ? 1e9 : live.lights ? 46 : 30) && !live.cover) draw(t); if (!live.lite) delete c.dataset.s; else if (!live.cover && c.dataset.s !== W + 'x' + H) { c.dataset.s = W + 'x' + H; P = []; R = []; draw(t); } }; size(); addEventListener('resize', size); if (!still()) id = requestAnimationFrame(loop);
   return { party(v) { if (v && !many) next = 0; many = v; }, stop() { cancelAnimationFrame(id); removeEventListener('resize', size); c.remove(); } };
 }
 export function connect(on) {
